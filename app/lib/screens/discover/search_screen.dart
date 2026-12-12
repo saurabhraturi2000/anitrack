@@ -209,10 +209,9 @@ class _SearchScreenState extends State<SearchScreen> {
       final data = await ApiService.instance.request(
         GqlQuery.searchMedia,
         {
-          'search': null,
-          'type': _filters.type,
-          'genre': _filters.genre,
-          'format': _filters.format,
+          'type': ?_filters.type,
+          'genre': ?_filters.genre,
+          'format': ?_filters.format,
           'sort': ['TRENDING_DESC'],
           'isAdult': false,
           'page': 1,
@@ -981,42 +980,34 @@ class _SearchFilters {
   }
 
   Map<String, dynamic> toVariables({required String search}) {
-    final effectiveSort = (sort == null || sort!.isEmpty)
-        ? (search.isEmpty ? 'POPULARITY_DESC' : 'SEARCH_MATCH')
-        : sort!;
+    final requestedSort = sort ?? 'SEARCH_MATCH';
+    final effectiveSort = search.isEmpty && requestedSort == 'SEARCH_MATCH'
+        ? 'POPULARITY_DESC'
+        : requestedSort;
 
-    final shouldUseSearchMatch =
-        effectiveSort == 'SEARCH_MATCH' && search.isNotEmpty;
-    final normalizedSort = shouldUseSearchMatch
-        ? 'SEARCH_MATCH'
-        : effectiveSort;
-
+    // AniList treats an explicit null in a *_greater comparison as an error.
     return {
-      'search': search.isEmpty ? null : search,
-      'type': type,
-      'genre': genre,
-      'format': format,
-      'status': status,
-      'season': season,
-      'seasonYear': seasonYear,
-      'countryOfOrigin': countryOfOrigin,
-      'sort': [normalizedSort],
-      'averageScoreGreater': averageScoreGreater,
-      'episodesGreater': type == 'MANGA' ? null : progressGreater,
-      'chaptersGreater': type == 'MANGA' ? progressGreater : null,
-      'isAdult': isAdult ?? false,
-      'page': 1,
-      'perPage': 30,
+      ...toSafeVariables(search: search),
+      'status': ?status,
+      'season': ?season,
+      'seasonYear': ?seasonYear,
+      'countryOfOrigin': ?countryOfOrigin,
+      'sort': [effectiveSort],
+      'averageScoreGreater': ?averageScoreGreater,
+      if (type == 'MANGA')
+        'chaptersGreater': ?progressGreater
+      else
+        'episodesGreater': ?progressGreater,
     };
   }
 
   Map<String, dynamic> toSafeVariables({required String search}) {
     final hasSearch = search.isNotEmpty;
     return {
-      'search': hasSearch ? search : null,
-      'type': type,
-      'genre': genre,
-      'format': format,
+      if (hasSearch) 'search': search,
+      'type': ?type,
+      'genre': ?genre,
+      'format': ?format,
       'sort': [hasSearch ? 'SEARCH_MATCH' : 'POPULARITY_DESC'],
       'isAdult': isAdult ?? false,
       'page': 1,

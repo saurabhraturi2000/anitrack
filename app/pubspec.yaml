@@ -33,9 +33,10 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/images/app_icon_flutter_dash.png
+  image_path: assets/icons/anitrack.png
   adaptive_icon_background: "#041A2A"
-  adaptive_icon_foreground: assets/images/app_icon_flutter_dash.png
+  adaptive_icon_foreground: assets/icons/anitrack_foreground.png
+  adaptive_icon_foreground_inset: 13
 
 flutter:
   uses-material-design: true
