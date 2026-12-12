@@ -8,17 +8,17 @@ final recentActivitiesProvider = FutureProvider<List<Map<String, dynamic>>>(
     final user = ref.watch(userProvider);
     if (user == null) return const <Map<String, dynamic>>[];
 
-    final data = await ApiService().request(
+    final data = await ApiService.instance.request(
       GqlQuery.recentActivities,
       {'userId': user.id},
+      const Duration(minutes: 2),
     );
 
     final page = data['Page'] as Map<String, dynamic>?;
-    final activities = page?['activities'] as List<dynamic>? ?? [];
+    final activities = page?['activities'] as List<dynamic>? ?? const [];
     return activities
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList(growable: false);
   },
 );
-

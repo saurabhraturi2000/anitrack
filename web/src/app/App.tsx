@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Home,
   Flame,
@@ -8,13 +8,27 @@ import {
   LogOut,
   LogIn,
 } from 'lucide-react';
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import Watchlist from '@/screens/Watchlist';
-import Discover from '@/screens/Discover';
-import Profile from '@/screens/Profile';
-import Landing from '@/screens/Landing';
-import RightSidebar from '@/components/RightSidebar';
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+
+const loadLanding = () => import('@/screens/Landing');
+const loadWatchlist = () => import('@/screens/Watchlist');
+const loadDiscover = () => import('@/screens/Discover');
+const loadProfile = () => import('@/screens/Profile');
+const loadRightSidebar = () => import('@/components/RightSidebar');
+
+const Landing = lazy(loadLanding);
+const Watchlist = lazy(loadWatchlist);
+const Discover = lazy(loadDiscover);
+const Profile = lazy(loadProfile);
+const RightSidebar = lazy(loadRightSidebar);
 
 type DashboardNavTab = {
   id: 'watchlist' | 'discover' | 'profile';
@@ -22,37 +36,47 @@ type DashboardNavTab = {
   path: string;
   icon: React.ReactNode;
   activeIcon: React.ReactNode;
+  prefetch: () => Promise<unknown>;
 };
+
+const DASHBOARD_TABS: DashboardNavTab[] = [
+  {
+    id: 'watchlist',
+    label: 'Watchlist',
+    path: '/dashboard/watchlist',
+    icon: <Home size={22} />,
+    activeIcon: <Home size={22} fill="#3db4f2" />,
+    prefetch: loadWatchlist,
+  },
+  {
+    id: 'discover',
+    label: 'Discover',
+    path: '/dashboard/discover',
+    icon: <Flame size={22} />,
+    activeIcon: <Flame size={22} fill="#3db4f2" />,
+    prefetch: loadDiscover,
+  },
+  {
+    id: 'profile',
+    label: 'Profile',
+    path: '/dashboard/profile',
+    icon: <User size={22} />,
+    activeIcon: <User size={22} fill="#3db4f2" />,
+    prefetch: loadProfile,
+  },
+];
+
+const RouteFallback: React.FC = () => (
+  <div className="flex h-full w-full items-center justify-center bg-[#0b1622]">
+    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#24354a] border-t-[#3db4f2]" />
+  </div>
+);
 
 const DashboardLayout: React.FC = () => {
   const { isAuthenticated, login, logout, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-
-  const tabs: DashboardNavTab[] = [
-    {
-      id: 'watchlist',
-      label: 'Watchlist',
-      path: '/dashboard/watchlist',
-      icon: <Home size={22} />,
-      activeIcon: <Home size={22} fill="#3db4f2" />,
-    },
-    {
-      id: 'discover',
-      label: 'Discover',
-      path: '/dashboard/discover',
-      icon: <Flame size={22} />,
-      activeIcon: <Flame size={22} fill="#3db4f2" />,
-    },
-    {
-      id: 'profile',
-      label: 'Profile',
-      path: '/dashboard/profile',
-      icon: <User size={22} />,
-      activeIcon: <User size={22} fill="#3db4f2" />,
-    },
-  ];
 
   const isActive = (path: string) => location.pathname === path;
   const isWatchlistRoute = location.pathname === '/dashboard/watchlist';
@@ -63,25 +87,32 @@ const DashboardLayout: React.FC = () => {
         <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:justify-between lg:border-r lg:border-[#24354a] lg:bg-[#111f30]/80 lg:p-6">
           <div>
             <h1 className="text-[#f0f1f1] text-2xl font-bold tracking-tight">AniTrack</h1>
-            <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#3db4f2]/80">Watch. Discover. Repeat.</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#3db4f2]/80">
+              Watch. Discover. Repeat.
+            </p>
 
             <nav className="mt-10 space-y-2">
-              {tabs.map((tab) => (
-                <button
-                  key={`desktop-${tab.id}`}
-                  onClick={() => navigate(tab.path)}
-                  className={`w-full rounded-xl px-4 py-3 transition-all duration-300 ${
-                    isActive(tab.path)
-                      ? 'bg-[#3db4f2]/15 text-[#3db4f2] ring-1 ring-[#3db4f2]/30'
-                      : 'text-gray-400 hover:bg-[#151f2e] hover:text-gray-200'
-                  }`}
-                >
-                  <span className="flex items-center space-x-3 text-sm font-semibold tracking-wide">
-                    {isActive(tab.path) ? tab.activeIcon : tab.icon}
-                    <span>{tab.label}</span>
-                  </span>
-                </button>
-              ))}
+              {DASHBOARD_TABS.map((tab) => {
+                const active = isActive(tab.path);
+                return (
+                  <button
+                    key={`desktop-${tab.id}`}
+                    onClick={() => navigate(tab.path)}
+                    onMouseEnter={() => void tab.prefetch()}
+                    onFocus={() => void tab.prefetch()}
+                    className={`w-full rounded-xl px-4 py-3 transition-all duration-300 ${
+                      active
+                        ? 'bg-[#3db4f2]/15 text-[#3db4f2] ring-1 ring-[#3db4f2]/30'
+                        : 'text-gray-400 hover:bg-[#151f2e] hover:text-gray-200'
+                    }`}
+                  >
+                    <span className="flex items-center space-x-3 text-sm font-semibold tracking-wide">
+                      {active ? tab.activeIcon : tab.icon}
+                      <span>{tab.label}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </nav>
           </div>
 
@@ -120,30 +151,50 @@ const DashboardLayout: React.FC = () => {
 
         <div className="relative flex-1 overflow-hidden">
           <main className="flex-1 overflow-hidden h-full">
-            <Outlet />
+            <Suspense fallback={<RouteFallback />}>
+              <Outlet />
+            </Suspense>
           </main>
 
           <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md h-20 bg-[#0b1622] flex items-center justify-around px-2 border-t border-gray-900/50 z-50 lg:hidden">
-            {tabs.map((tab) => (
-              <button
-                key={`mobile-${tab.id}`}
-                onClick={() => navigate(tab.path)}
-                className={`flex flex-col items-center justify-center space-y-1 w-full h-full transition-all duration-300 ${
-                  isActive(tab.path) ? 'text-[#3db4f2]' : 'text-gray-600'
-                }`}
-              >
-                <div className={`${isActive(tab.path) ? 'bg-[#3db4f2]/10 p-2 rounded-full ring-4 ring-[#3db4f2]/5' : ''}`}>
-                  {isActive(tab.path) ? tab.activeIcon : tab.icon}
-                </div>
-                <span className={`text-[9px] font-black uppercase tracking-widest ${isActive(tab.path) ? 'opacity-100' : 'opacity-60'}`}>
-                  {tab.label}
-                </span>
-              </button>
-            ))}
+            {DASHBOARD_TABS.map((tab) => {
+              const active = isActive(tab.path);
+              return (
+                <button
+                  key={`mobile-${tab.id}`}
+                  onClick={() => navigate(tab.path)}
+                  onTouchStart={() => void tab.prefetch()}
+                  className={`flex flex-col items-center justify-center space-y-1 w-full h-full transition-all duration-300 ${
+                    active ? 'text-[#3db4f2]' : 'text-gray-600'
+                  }`}
+                >
+                  <div
+                    className={
+                      active
+                        ? 'bg-[#3db4f2]/10 p-2 rounded-full ring-4 ring-[#3db4f2]/5'
+                        : ''
+                    }
+                  >
+                    {active ? tab.activeIcon : tab.icon}
+                  </div>
+                  <span
+                    className={`text-[9px] font-black uppercase tracking-widest ${
+                      active ? 'opacity-100' : 'opacity-60'
+                    }`}
+                  >
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
-        {isWatchlistRoute && isAuthenticated && <RightSidebar />}
+        {isWatchlistRoute && isAuthenticated && (
+          <Suspense fallback={null}>
+            <RightSidebar />
+          </Suspense>
+        )}
       </div>
     </div>
   );
@@ -153,7 +204,7 @@ const AuthCallbackPage: React.FC = () => {
   const navigate = useNavigate();
   const { loading, isAuthenticated, login } = useAuth();
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (loading) return;
     if (isAuthenticated) {
       navigate('/dashboard/watchlist', { replace: true });
@@ -182,27 +233,32 @@ const AuthCallbackPage: React.FC = () => {
   );
 };
 
-const App: React.FC = () => (
-  <AppRoutes />
-);
-
 const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
-  const defaultDashboardPath = isAuthenticated ? '/dashboard/watchlist' : '/dashboard/discover';
+  const defaultDashboardPath = isAuthenticated
+    ? '/dashboard/watchlist'
+    : '/dashboard/discover';
 
   return (
-    <Routes>
-      <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      <Route path="/" element={<Landing />} />
-      <Route path="/dashboard" element={<DashboardLayout />}>
-        <Route index element={<Navigate to={isAuthenticated ? 'watchlist' : 'discover'} replace />} />
-        <Route path="watchlist" element={<Watchlist />} />
-        <Route path="discover" element={<Discover />} />
-        <Route path="profile" element={<Profile />} />
-      </Route>
-      <Route path="*" element={<Navigate to={defaultDashboardPath} replace />} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/dashboard" element={<DashboardLayout />}>
+          <Route
+            index
+            element={
+              <Navigate to={isAuthenticated ? 'watchlist' : 'discover'} replace />
+            }
+          />
+          <Route path="watchlist" element={<Watchlist />} />
+          <Route path="discover" element={<Discover />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
+        <Route path="*" element={<Navigate to={defaultDashboardPath} replace />} />
+      </Routes>
+    </Suspense>
   );
 };
 
-export default App;
+export default AppRoutes;

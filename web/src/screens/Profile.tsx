@@ -1,33 +1,42 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Heart, LogIn, LogOut, MessageCircle } from "lucide-react";
-import { useAuth } from "@/auth/AuthContext";
-import { fetchProfileOverview, ProfileOverviewData } from "@/services/anilist";
-import ProfileAnimeTab from "@/components/profile/ProfileAnimeTab";
+import React, { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, Heart, LogIn, MessageCircle } from 'lucide-react';
+import { useAuth } from '@/auth/AuthContext';
+import {
+  fetchProfileOverview,
+  ProfileActivityItem,
+  ProfileOverviewData,
+} from '@/services/anilist';
+
+const ProfileAnimeTab = lazy(
+  () => import('@/components/profile/ProfileAnimeTab'),
+);
 
 type ProfileTabKey =
-  | "overview"
-  | "anime-list"
-  | "manga-list"
-  | "favorites"
-  | "stats"
-  | "social"
-  | "reviews"
-  | "submissions";
+  | 'overview'
+  | 'anime-list'
+  | 'manga-list'
+  | 'favorites'
+  | 'stats'
+  | 'social'
+  | 'reviews'
+  | 'submissions';
 
 const profileTabs: Array<{ key: ProfileTabKey; label: string }> = [
-  { key: "overview", label: "Overview" },
-  { key: "anime-list", label: "Anime List" },
-  { key: "manga-list", label: "Manga List" },
-  { key: "favorites", label: "Favorites" },
-  { key: "stats", label: "Stats" },
-  { key: "social", label: "Social" },
-  { key: "reviews", label: "Reviews" },
-  { key: "submissions", label: "Submissions" },
+  { key: 'overview', label: 'Overview' },
+  { key: 'anime-list', label: 'Anime List' },
+  { key: 'manga-list', label: 'Manga List' },
+  { key: 'favorites', label: 'Favorites' },
+  { key: 'stats', label: 'Stats' },
+  { key: 'social', label: 'Social' },
+  { key: 'reviews', label: 'Reviews' },
+  { key: 'submissions', label: 'Submissions' },
 ];
+
+const numberFormatter = new Intl.NumberFormat();
 
 const timeAgo = (epochSeconds: number) => {
   const diff = Math.max(0, Math.floor(Date.now() / 1000) - epochSeconds);
-  if (diff < 60) return "now";
+  if (diff < 60) return 'now';
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
@@ -35,23 +44,59 @@ const timeAgo = (epochSeconds: number) => {
 };
 
 const formatNumber = (value: number) =>
-  new Intl.NumberFormat().format(Math.round(value));
+  numberFormatter.format(Math.round(value));
 const formatOneDecimal = (value: number) => value.toFixed(1);
 
 const genreColors = [
-  "#73e043",
-  "#1db4ff",
-  "#8c5cff",
-  "#ff7ac2",
-  "#ff6584",
-  "#f3a857",
-  "#40e0cf",
-  "#60a5fa",
+  '#73e043',
+  '#1db4ff',
+  '#8c5cff',
+  '#ff7ac2',
+  '#ff6584',
+  '#f3a857',
+  '#40e0cf',
+  '#60a5fa',
 ];
 
+const ActivityCard = memo<{ item: ProfileActivityItem }>(({ item }) => (
+  <div className="flex gap-3 rounded bg-[#11243f] p-3">
+    <div className="h-28 w-20 shrink-0 overflow-hidden rounded bg-[#0f2138]">
+      {item.image ? (
+        <img
+          src={item.image}
+          alt=""
+          width={80}
+          height={112}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center text-xs text-[#6f93b7]">
+          Ani
+        </div>
+      )}
+    </div>
+    <div className="flex flex-1 flex-col justify-between min-w-0">
+      <p className="line-clamp-3 text-sm text-[#32bdff]">{item.title}</p>
+      <p className="line-clamp-1 text-xs text-[#8db2d7]">{item.subtitle}</p>
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-[#7997b6]">
+          {timeAgo(item.createdAt)}
+        </p>
+        <div className="flex items-center gap-2 text-[#8aaace]">
+          <MessageCircle size={14} />
+          <Heart size={14} />
+        </div>
+      </div>
+    </div>
+  </div>
+));
+ActivityCard.displayName = 'ActivityCard';
+
 const Profile: React.FC = () => {
-  const { isAuthenticated, viewer, login, logout, authError } = useAuth();
-  const [activeTab, setActiveTab] = useState<ProfileTabKey>("overview");
+  const { isAuthenticated, viewer, login, authError } = useAuth();
+  const [activeTab, setActiveTab] = useState<ProfileTabKey>('overview');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<ProfileOverviewData | null>(null);
@@ -64,7 +109,7 @@ const Profile: React.FC = () => {
       return;
     }
 
-    let isActive = true;
+    const controller = new AbortController();
     const load = async () => {
       setLoading(true);
       setError(null);
@@ -72,29 +117,28 @@ const Profile: React.FC = () => {
         const data = await fetchProfileOverview(viewer.id, {
           recentPerPage: 8,
           historyPerPage: 260,
+          signal: controller.signal,
         });
-        if (isActive) {
+        if (!controller.signal.aborted) {
           setOverview(data);
         }
       } catch (err) {
-        if (isActive) {
+        if (!controller.signal.aborted) {
           setError(
             err instanceof Error
               ? err.message
-              : "Failed to load profile overview.",
+              : 'Failed to load profile overview.',
           );
         }
       } finally {
-        if (isActive) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
     };
 
     void load();
-    return () => {
-      isActive = false;
-    };
+    return () => controller.abort();
   }, [isAuthenticated, viewer]);
 
   const historyCells = useMemo(() => {
@@ -105,7 +149,7 @@ const Profile: React.FC = () => {
       today.getFullYear(),
       today.getMonth(),
       today.getDate() - (cellCount - 1),
-    );
+    ).getTime();
     const countsByDay = new Map<number, number>();
 
     for (const ts of overview?.historyTimestamps || []) {
@@ -124,17 +168,24 @@ const Profile: React.FC = () => {
     }
 
     return Array.from({ length: cellCount }, (_, idx) => {
-      const day = start.getTime() + idx * dayMs;
+      const day = start + idx * dayMs;
       const count = countsByDay.get(day) || 0;
-      if (count === 0) return "#020b19";
-      if (maxCount <= 1) return "#24c8ff";
+      if (count === 0) return '#020b19';
+      if (maxCount <= 1) return '#24c8ff';
       const ratio = count / maxCount;
-      if (ratio < 0.25) return "#1a3251";
-      if (ratio < 0.5) return "#2d4b73";
-      if (ratio < 0.8) return "#5f7ca2";
-      return "#24c8ff";
+      if (ratio < 0.25) return '#1a3251';
+      if (ratio < 0.5) return '#2d4b73';
+      if (ratio < 0.8) return '#5f7ca2';
+      return '#24c8ff';
     });
   }, [overview?.historyTimestamps]);
+
+  const { topGenres, totalGenreCount } = useMemo(() => {
+    const list = (overview?.anime.genres || []).slice(0, 8);
+    let total = 0;
+    for (const item of list) total += item.count;
+    return { topGenres: list, totalGenreCount: total };
+  }, [overview?.anime.genres]);
 
   if (!isAuthenticated) {
     return (
@@ -173,28 +224,32 @@ const Profile: React.FC = () => {
 
   return (
     <div className="profile-scroll h-full overflow-y-auto bg-[#0b1622] text-[#f0f1f1]">
-      <div className="relative h-64 w-full overflow-hidden">
-        <img
-          src={
-            viewer?.bannerImage ||
-            "https://picsum.photos/seed/bannerfx/1920/420"
-          }
-          alt="Profile banner"
-          className="h-full w-full object-cover"
-        />
+      <div className="relative h-64 w-full overflow-hidden bg-gradient-to-br from-[#102744] to-[#07182f]">
+        {viewer?.bannerImage && (
+          <img
+            src={viewer.bannerImage}
+            alt="Profile banner"
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-[#07182f]/40 to-[#06162b]" />
         <div className="absolute bottom-0 left-0 right-0 mx-auto flex w-full max-w-[1280px] items-end gap-4 px-6 pb-4">
           <div className="h-44 w-36 overflow-hidden rounded-md border border-[#2f4c6e] bg-[#0f233c] shadow-xl">
-            <img
-              src={
-                viewer?.avatarUrl || "https://picsum.photos/seed/user/240/300"
-              }
-              alt="Profile avatar"
-              className="h-full w-full object-cover"
-            />
+            {viewer?.avatarUrl && (
+              <img
+                src={viewer.avatarUrl}
+                alt="Profile avatar"
+                width={144}
+                height={176}
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            )}
           </div>
           <h1 className="pb-4 text-4xl font-bold tracking-tight text-white">
-            {viewer?.name || "AniList User"}
+            {viewer?.name || 'AniList User'}
           </h1>
         </div>
       </div>
@@ -208,28 +263,31 @@ const Profile: React.FC = () => {
                 onClick={() => setActiveTab(tab.key)}
                 className={`px-5 py-4 text-sm font-semibold ${
                   activeTab === tab.key
-                    ? "text-[#34c3ff]"
-                    : "text-[#84a7cb] hover:text-[#bcd3eb]"
+                    ? 'text-[#34c3ff]'
+                    : 'text-[#84a7cb] hover:text-[#bcd3eb]'
                 }`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
-          {/* <button
-            onClick={logout}
-            className="mb-2 mt-2 inline-flex items-center gap-2 rounded-md bg-[#132844] px-3 py-2 text-xs font-semibold text-[#8db4dc] hover:bg-[#1a3352]"
-          >
-            <LogOut size={14} />
-            Logout
-          </button> */}
         </div>
       </div>
 
-      {activeTab === "anime-list" && viewer && <ProfileAnimeTab userId={viewer.id} />}
-      {activeTab !== "overview" && activeTab !== "anime-list" && renderMockTab()}
+      {activeTab === 'anime-list' && viewer && (
+        <Suspense
+          fallback={
+            <div className="mx-auto w-full max-w-[1280px] px-6 py-10 text-center text-sm text-[#8db2d7]">
+              Loading anime list...
+            </div>
+          }
+        >
+          <ProfileAnimeTab userId={viewer.id} />
+        </Suspense>
+      )}
+      {activeTab !== 'overview' && activeTab !== 'anime-list' && renderMockTab()}
 
-      {activeTab === "overview" && (
+      {activeTab === 'overview' && (
         <div className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-6 px-6 py-6 xl:grid-cols-[44%_56%]">
           <div className="space-y-5">
             <div className="rounded bg-[#11243f] p-4">
@@ -252,50 +310,43 @@ const Profile: React.FC = () => {
                 Genre Overview
               </p>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {(overview?.anime.genres || [])
-                  .slice(0, 8)
-                  .map((genre, idx) => (
-                    <div key={genre.genre} className="rounded bg-[#10213a] p-2">
-                      <p
-                        className="inline-block rounded px-3 py-1 text-xs font-semibold text-white"
-                        style={{
-                          backgroundColor:
-                            genreColors[idx % genreColors.length],
-                        }}
-                      >
-                        {genre.genre}
-                      </p>
-                      <p
-                        className="mt-2 text-lg font-bold"
-                        style={{ color: genreColors[idx % genreColors.length] }}
-                      >
-                        {genre.count}
-                        <span className="ml-1 text-xs font-medium text-[#5f7b9a]">
-                          Entries
-                        </span>
-                      </p>
-                    </div>
-                  ))}
+                {topGenres.map((genre, idx) => (
+                  <div key={genre.genre} className="rounded bg-[#10213a] p-2">
+                    <p
+                      className="inline-block rounded px-3 py-1 text-xs font-semibold text-white"
+                      style={{
+                        backgroundColor: genreColors[idx % genreColors.length],
+                      }}
+                    >
+                      {genre.genre}
+                    </p>
+                    <p
+                      className="mt-2 text-lg font-bold"
+                      style={{ color: genreColors[idx % genreColors.length] }}
+                    >
+                      {genre.count}
+                      <span className="ml-1 text-xs font-medium text-[#5f7b9a]">
+                        Entries
+                      </span>
+                    </p>
+                  </div>
+                ))}
               </div>
-              {(overview?.anime.genres?.length || 0) > 0 && (
+              {topGenres.length > 0 && (
                 <div className="mt-4 flex h-3 w-full overflow-hidden rounded">
-                  {(overview?.anime.genres || [])
-                    .slice(0, 8)
-                    .map((genre, idx) => {
-                      const total = (overview?.anime.genres || [])
-                        .slice(0, 8)
-                        .reduce((acc, item) => acc + item.count, 0);
-                      return (
-                        <span
-                          key={genre.genre}
-                          style={{
-                            backgroundColor:
-                              genreColors[idx % genreColors.length],
-                            width: `${total > 0 ? (genre.count / total) * 100 : 0}%`,
-                          }}
-                        />
-                      );
-                    })}
+                  {topGenres.map((genre, idx) => (
+                    <span
+                      key={genre.genre}
+                      style={{
+                        backgroundColor: genreColors[idx % genreColors.length],
+                        width: `${
+                          totalGenreCount > 0
+                            ? (genre.count / totalGenreCount) * 100
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  ))}
                 </div>
               )}
             </div>
@@ -387,36 +438,7 @@ const Profile: React.FC = () => {
               {!loading && !error && (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {(overview?.activities || []).map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex gap-3 rounded bg-[#11243f] p-3"
-                    >
-                      <img
-                        src={
-                          item.image ||
-                          "https://placehold.co/90x120/0f2138/9bb4cf?text=Ani"
-                        }
-                        alt=""
-                        className="h-28 w-20 rounded object-cover"
-                      />
-                      <div className="flex flex-1 flex-col justify-between">
-                        <p className="line-clamp-3 text-sm text-[#32bdff]">
-                          {item.title}
-                        </p>
-                        <p className="line-clamp-1 text-xs text-[#8db2d7]">
-                          {item.subtitle}
-                        </p>
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-semibold text-[#7997b6]">
-                            {timeAgo(item.createdAt)}
-                          </p>
-                          <div className="flex items-center gap-2 text-[#8aaace]">
-                            <MessageCircle size={14} />
-                            <Heart size={14} />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    <ActivityCard key={item.id} item={item} />
                   ))}
                   {(overview?.activities.length || 0) === 0 && (
                     <p className="text-sm text-[#7395b8]">

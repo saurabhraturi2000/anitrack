@@ -3,60 +3,48 @@ import 'package:anitrack/utils/api_service.dart';
 import 'package:anitrack/utils/graphql.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final discoverAnimeProvider = FutureProvider((ref) async {
+const _discoverCacheTtl = Duration(minutes: 5);
+
+final discoverAnimeProvider = FutureProvider<Map<String, MediaModel>>((ref) async {
   final now = DateTime.now();
   final currentSeason = _seasonForMonth(now.month);
   final nextSeasonInfo = _nextSeason(now);
 
-  final trendingData = await ApiService().request(
-    GqlQuery.getTrendingAnime,
-  );
-  final popularData = await ApiService().request(
-    GqlQuery.getPopularAnime,
+  final data = await ApiService.instance.request(
+    GqlQuery.discoverAnimeSections,
     {
-      'season': currentSeason,
-      'seasonYear': now.year,
+      'currentSeason': currentSeason,
+      'currentYear': now.year,
+      'nextSeason': nextSeasonInfo.$1,
+      'nextYear': nextSeasonInfo.$2,
     },
+    _discoverCacheTtl,
   );
-  final upcomingData = await ApiService().request(
-    GqlQuery.upcomingAnime,
-    {
-      'season': nextSeasonInfo.$1,
-      'seasonYear': nextSeasonInfo.$2,
-    },
-  );
-  final trendingAnime =
-      MediaModel.fromJson(_safePage(trendingData));
-  final popularAnime =
-      MediaModel.fromJson(_safePage(popularData));
-  final upcomingAnime =
-      MediaModel.fromJson(_safePage(upcomingData));
+
   return {
-    "trendingAnime": trendingAnime,
-    "popularAnime": popularAnime,
-    "upcomingAnime": upcomingAnime,
+    'trendingAnime': MediaModel.fromJson(_safePage(data, 'trending')),
+    'popularAnime': MediaModel.fromJson(_safePage(data, 'popular')),
+    'releasesAnime': MediaModel.fromJson(_safePage(data, 'releases')),
+    'upcomingAnime': MediaModel.fromJson(_safePage(data, 'upcoming')),
   };
 });
 
-final discoverMangaProvider = FutureProvider((ref) async {
-  final trendingData = await ApiService().request(
-    GqlQuery.trendingManga,
+final discoverMangaProvider = FutureProvider<Map<String, MediaModel>>((ref) async {
+  final data = await ApiService.instance.request(
+    GqlQuery.discoverMangaSections,
+    const {},
+    _discoverCacheTtl,
   );
-  final popularData = await ApiService().request(
-    GqlQuery.popularManga,
-  );
-  final trendingManga =
-      MediaModel.fromJson(_safePage(trendingData));
-  final popularManga =
-      MediaModel.fromJson(_safePage(popularData));
+
   return {
-    "trendingManga": trendingManga,
-    "popularManga": popularManga,
+    'trendingManga': MediaModel.fromJson(_safePage(data, 'trending')),
+    'popularManga': MediaModel.fromJson(_safePage(data, 'popular')),
+    'releasesManga': MediaModel.fromJson(_safePage(data, 'releases')),
   };
 });
 
-Map<String, dynamic> _safePage(Map<String, dynamic> data) {
-  final page = data['Page'];
+Map<String, dynamic> _safePage(Map<String, dynamic> data, String key) {
+  final page = data[key];
   if (page is Map<String, dynamic>) return page;
   return const <String, dynamic>{'media': <dynamic>[]};
 }
@@ -81,4 +69,3 @@ String _seasonForMonth(int month) {
       return ('WINTER', now.year + 1);
   }
 }
-

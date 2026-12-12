@@ -1,6 +1,7 @@
-const ACCESS_TOKEN_KEY = "anitrack.auth.access_token";
-const EXPIRES_AT_KEY = "anitrack.auth.expires_at";
-const OAUTH_STATE_KEY = "anitrack.auth.state";
+const ACCESS_TOKEN_KEY = 'anitrack.auth.access_token';
+const EXPIRES_AT_KEY = 'anitrack.auth.expires_at';
+const VIEWER_CACHE_KEY = 'anitrack.auth.viewer';
+const OAUTH_STATE_KEY = 'anitrack.auth.state';
 
 export interface Viewer {
   id: number;
@@ -28,9 +29,9 @@ type ViewerResponse = {
 
 const nowMs = () => Date.now();
 const ANILIST_GRAPHQL_URL = import.meta.env.DEV
-  ? "/api/anilist"
+  ? '/api/anilist'
   : (import.meta.env.VITE_ANILIST_GRAPHQL_URL as string | undefined) ||
-    "https://graphql.anilist.co";
+    'https://graphql.anilist.co';
 
 const getClientId = () =>
   import.meta.env.VITE_ANILIST_CLIENT_ID as string | undefined;
@@ -49,6 +50,36 @@ export const getStoredSession = (): OAuthSession | null => {
   return { accessToken: token, expiresAt };
 };
 
+export const getCachedViewer = (): Viewer | null => {
+  try {
+    const raw = localStorage.getItem(VIEWER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Viewer>;
+    if (typeof parsed.id === 'number' && typeof parsed.name === 'string') {
+      return {
+        id: parsed.id,
+        name: parsed.name,
+        avatarUrl: typeof parsed.avatarUrl === 'string' ? parsed.avatarUrl : '',
+        bannerImage:
+          typeof parsed.bannerImage === 'string' && parsed.bannerImage
+            ? parsed.bannerImage
+            : undefined,
+      };
+    }
+  } catch {
+    // Ignore corrupted cache
+  }
+  return null;
+};
+
+export const cacheViewer = (viewer: Viewer) => {
+  try {
+    localStorage.setItem(VIEWER_CACHE_KEY, JSON.stringify(viewer));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
 export const storeSession = (accessToken: string, expiresInSeconds: number) => {
   const expiresAt = nowMs() + Math.max(1, expiresInSeconds) * 1000;
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
@@ -58,12 +89,13 @@ export const storeSession = (accessToken: string, expiresInSeconds: number) => {
 export const clearStoredSession = () => {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(EXPIRES_AT_KEY);
+  localStorage.removeItem(VIEWER_CACHE_KEY);
   sessionStorage.removeItem(OAUTH_STATE_KEY);
 };
 
 const generateState = () => {
-  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-  let value = "";
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let value = '';
   const cryptoObj = globalThis.crypto;
   if (cryptoObj?.getRandomValues) {
     const buffer = new Uint32Array(32);
@@ -83,7 +115,7 @@ const generateState = () => {
 export const buildAuthorizeUrl = () => {
   const clientId = getClientId()?.trim();
   if (!clientId) {
-    throw new Error("Missing VITE_ANILIST_CLIENT_ID.");
+    throw new Error('Missing VITE_ANILIST_CLIENT_ID.');
   }
 
   const state = generateState();
@@ -91,7 +123,7 @@ export const buildAuthorizeUrl = () => {
 
   const params = new URLSearchParams({
     client_id: clientId,
-    response_type: "token",
+    response_type: 'token',
     state,
   });
 
@@ -99,15 +131,15 @@ export const buildAuthorizeUrl = () => {
 };
 
 export const consumeOAuthCallback = (): OAuthSession | null => {
-  const hash = window.location.hash?.startsWith("#")
+  const hash = window.location.hash?.startsWith('#')
     ? window.location.hash.slice(1)
     : window.location.hash;
   if (!hash) return null;
 
   const params = new URLSearchParams(hash);
-  const token = params.get("access_token");
-  const expiresIn = Number(params.get("expires_in") || "0");
-  const incomingState = params.get("state");
+  const token = params.get('access_token');
+  const expiresIn = Number(params.get('expires_in') || '0');
+  const incomingState = params.get('state');
   const expectedState = sessionStorage.getItem(OAUTH_STATE_KEY);
 
   if (!token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
@@ -115,7 +147,7 @@ export const consumeOAuthCallback = (): OAuthSession | null => {
   }
 
   if (expectedState && incomingState && expectedState !== incomingState) {
-    throw new Error("OAuth state validation failed.");
+    throw new Error('OAuth state validation failed.');
   }
 
   storeSession(token, expiresIn);
@@ -127,31 +159,30 @@ export const consumeOAuthCallback = (): OAuthSession | null => {
   return getStoredSession();
 };
 
-export const fetchViewer = async (accessToken: string): Promise<Viewer> => {
+export const fetchViewer = async (
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<Viewer> => {
   let response: Response;
   try {
     response = await fetch(ANILIST_GRAPHQL_URL, {
-      method: "POST",
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
         Authorization: `Bearer ${accessToken}`,
       },
+      signal,
       body: JSON.stringify({
-        query: `
-          query {
-            Viewer {
-              id
-              name
-              avatar { large }
-              bannerImage
-            }
-          }
-        `,
+        query:
+          'query{Viewer{id name avatar{large}bannerImage}}',
       }),
     });
-  } catch {
-    throw new Error("Network request to AniList failed while loading profile.");
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new Error('Network request to AniList failed while loading profile.');
   }
 
   let payload: ViewerResponse;
@@ -165,15 +196,19 @@ export const fetchViewer = async (accessToken: string): Promise<Viewer> => {
 
   const viewer = payload.data?.Viewer;
   if (!response.ok || payload.errors?.length || !viewer) {
-    throw new Error(
-      payload.errors?.[0]?.message || "Failed to load AniList viewer.",
-    );
+    const err = new Error(
+      payload.errors?.[0]?.message || 'Failed to load AniList viewer.',
+    ) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
-  return {
+  const mapped: Viewer = {
     id: viewer.id,
     name: viewer.name,
-    avatarUrl: viewer.avatar?.large || "",
+    avatarUrl: viewer.avatar?.large || '',
     bannerImage: viewer.bannerImage || undefined,
   };
+  cacheViewer(mapped);
+  return mapped;
 };

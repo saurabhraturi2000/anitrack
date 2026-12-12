@@ -1,85 +1,110 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, List, Search, SlidersHorizontal, Table2 } from 'lucide-react';
-import { fetchProfileAnimeList, ProfileAnimeListData, ProfileAnimeListItem } from '@/services/anilist';
+import {
+  fetchProfileAnimeList,
+  ProfileAnimeListData,
+  ProfileAnimeListItem,
+} from '@/services/anilist';
 
 type AnimeListView = 'cards' | 'compact' | 'table';
-type AnimeListFilter = 'all' | 'watching' | 'completed' | 'paused' | 'dropped' | 'planning';
+type AnimeListFilter =
+  | 'all'
+  | 'watching'
+  | 'completed'
+  | 'paused'
+  | 'dropped'
+  | 'planning';
+
+const LIST_FILTERS: Array<[AnimeListFilter, string]> = [
+  ['all', 'All'],
+  ['watching', 'Watching'],
+  ['completed', 'Completed'],
+  ['paused', 'Paused'],
+  ['dropped', 'Dropped'],
+  ['planning', 'Planning'],
+];
+
+const EXTRA_FILTERS = ['Format', 'Status', 'Genres', 'Country'];
+
+const AnimeRow = memo<{ item: ProfileAnimeListItem }>(({ item }) => (
+  <div className="cv-auto grid grid-cols-[1fr_140px_140px_90px] items-center gap-4 border-t border-[#173154] px-5 py-3 text-sm">
+    <div className="flex items-center gap-3 min-w-0">
+      <div
+        className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+          item.status === 'CURRENT' ? 'bg-[#74e04e]' : 'bg-[#365473]'
+        }`}
+      />
+      <div className="h-14 w-10 shrink-0 overflow-hidden rounded bg-[#10243c]">
+        {item.image && (
+          <img
+            src={item.image}
+            alt={item.title}
+            width={40}
+            height={56}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        )}
+      </div>
+      <p className="line-clamp-2 text-[#9ec2e5]">{item.title}</p>
+    </div>
+    <p className="text-[#9ec2e5]">
+      {item.score > 0 ? item.score.toFixed(1) : '-'}
+    </p>
+    <p className="text-[#9ec2e5]">
+      {item.progress}
+      {item.total > 0 ? `/${item.total}` : ''}
+    </p>
+    <p className="text-[#9ec2e5]">{item.format}</p>
+  </div>
+));
+AnimeRow.displayName = 'AnimeRow';
 
 const ProfileAnimeTab: React.FC<{ userId: number }> = ({ userId }) => {
   const [data, setData] = useState<ProfileAnimeListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [activeList, setActiveList] = useState<AnimeListFilter>('watching');
   const [view, setView] = useState<AnimeListView>('table');
 
   useEffect(() => {
-    let isActive = true;
+    const controller = new AbortController();
 
     const load = async () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchProfileAnimeList(userId);
-        if (isActive) setData(res);
+        const res = await fetchProfileAnimeList(userId, controller.signal);
+        if (!controller.signal.aborted) setData(res);
       } catch (err) {
-        if (isActive) setError(err instanceof Error ? err.message : 'Failed to load anime list.');
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error ? err.message : 'Failed to load anime list.',
+          );
+        }
       } finally {
-        if (isActive) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     void load();
-    return () => {
-      isActive = false;
-    };
+    return () => controller.abort();
   }, [userId]);
 
-  const listMap: Record<AnimeListFilter, ProfileAnimeListItem[]> = {
-    all: data?.all || [],
-    watching: data?.watching || [],
-    completed: data?.completed || [],
-    paused: data?.paused || [],
-    dropped: data?.dropped || [],
-    planning: data?.planning || [],
-  };
-
   const visibleItems = useMemo(() => {
-    const source = listMap[activeList];
-    const q = query.trim().toLowerCase();
+    const source = data?.[activeList] ?? [];
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return source;
     return source.filter((item) => item.title.toLowerCase().includes(q));
-  }, [activeList, listMap, query]);
+  }, [activeList, data, deferredQuery]);
 
   const sectionTitle =
     activeList === 'watching'
       ? 'Watching'
       : activeList.charAt(0).toUpperCase() + activeList.slice(1);
-
-  const renderRow = (item: ProfileAnimeListItem) => (
-    <div
-      key={item.id}
-      className="grid grid-cols-[1fr_140px_140px_90px] items-center gap-4 border-t border-[#173154] px-5 py-3 text-sm"
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <div
-          className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.status === 'CURRENT' ? 'bg-[#74e04e]' : 'bg-[#365473]'}`}
-        />
-        <img
-          src={item.image || 'https://placehold.co/60x84/10243c/8fb4d8?text=A'}
-          alt={item.title}
-          className="h-14 w-10 rounded object-cover"
-        />
-        <p className="line-clamp-2 text-[#9ec2e5]">{item.title}</p>
-      </div>
-      <p className="text-[#9ec2e5]">{item.score > 0 ? item.score.toFixed(1) : '-'}</p>
-      <p className="text-[#9ec2e5]">
-        {item.progress}
-        {item.total > 0 ? `/${item.total}` : ''}
-      </p>
-      <p className="text-[#9ec2e5]">{item.format}</p>
-    </div>
-  );
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-6 py-6">
@@ -98,19 +123,14 @@ const ProfileAnimeTab: React.FC<{ userId: number }> = ({ userId }) => {
           <div>
             <p className="mb-2 text-sm font-semibold text-[#8fb4d8]">Lists</p>
             <div className="space-y-1 text-[#9ec2e5]">
-              {[
-                ['all', 'All'],
-                ['watching', 'Watching'],
-                ['completed', 'Completed'],
-                ['paused', 'Paused'],
-                ['dropped', 'Dropped'],
-                ['planning', 'Planning'],
-              ].map(([key, label]) => (
+              {LIST_FILTERS.map(([key, label]) => (
                 <button
                   key={key}
-                  onClick={() => setActiveList(key as AnimeListFilter)}
+                  onClick={() => setActiveList(key)}
                   className={`w-full rounded px-3 py-2 text-left text-sm ${
-                    activeList === key ? 'bg-[#11243f] text-[#d7ecff]' : 'hover:bg-[#0f2037]'
+                    activeList === key
+                      ? 'bg-[#11243f] text-[#d7ecff]'
+                      : 'hover:bg-[#0f2037]'
                   }`}
                 >
                   {label}
@@ -121,7 +141,7 @@ const ProfileAnimeTab: React.FC<{ userId: number }> = ({ userId }) => {
 
           <div>
             <p className="mb-2 text-sm font-semibold text-[#8fb4d8]">Filters</p>
-            {['Format', 'Status', 'Genres', 'Country'].map((f) => (
+            {EXTRA_FILTERS.map((f) => (
               <button
                 key={f}
                 className="mb-2 flex w-full items-center justify-between rounded bg-[#11243f] px-3 py-2 text-sm text-[#9ec2e5]"
@@ -147,23 +167,37 @@ const ProfileAnimeTab: React.FC<{ userId: number }> = ({ userId }) => {
 
         <section>
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-3xl font-semibold text-[#9ec2e5]">{sectionTitle}</h3>
+            <h3 className="text-3xl font-semibold text-[#9ec2e5]">
+              {sectionTitle}
+            </h3>
             <div className="flex rounded bg-[#11243f] p-1">
               <button
                 onClick={() => setView('table')}
-                className={`rounded p-2 ${view === 'table' ? 'bg-[#183758] text-[#35c3ff]' : 'text-[#799ec1]'}`}
+                className={`rounded p-2 ${
+                  view === 'table'
+                    ? 'bg-[#183758] text-[#35c3ff]'
+                    : 'text-[#799ec1]'
+                }`}
               >
                 <Table2 size={16} />
               </button>
               <button
                 onClick={() => setView('compact')}
-                className={`rounded p-2 ${view === 'compact' ? 'bg-[#183758] text-[#35c3ff]' : 'text-[#799ec1]'}`}
+                className={`rounded p-2 ${
+                  view === 'compact'
+                    ? 'bg-[#183758] text-[#35c3ff]'
+                    : 'text-[#799ec1]'
+                }`}
               >
                 <List size={16} />
               </button>
               <button
                 onClick={() => setView('cards')}
-                className={`rounded p-2 ${view === 'cards' ? 'bg-[#183758] text-[#35c3ff]' : 'text-[#799ec1]'}`}
+                className={`rounded p-2 ${
+                  view === 'cards'
+                    ? 'bg-[#183758] text-[#35c3ff]'
+                    : 'text-[#799ec1]'
+                }`}
               >
                 <SlidersHorizontal size={16} />
               </button>
@@ -181,16 +215,25 @@ const ProfileAnimeTab: React.FC<{ userId: number }> = ({ userId }) => {
             {loading && (
               <div className="space-y-2 px-5 py-4">
                 {Array.from({ length: 10 }, (_, i) => (
-                  <div key={i} className="h-12 animate-pulse rounded bg-[#173154]" />
+                  <div
+                    key={i}
+                    className="h-12 animate-pulse rounded bg-[#173154]"
+                  />
                 ))}
               </div>
             )}
 
-            {!loading && error && <p className="px-5 py-4 text-sm text-red-400">{error}</p>}
+            {!loading && error && (
+              <p className="px-5 py-4 text-sm text-red-400">{error}</p>
+            )}
 
-            {!loading && !error && visibleItems.map(renderRow)}
+            {!loading &&
+              !error &&
+              visibleItems.map((item) => <AnimeRow key={item.id} item={item} />)}
             {!loading && !error && visibleItems.length === 0 && (
-              <p className="px-5 py-4 text-sm text-[#7395b8]">No anime found for this list.</p>
+              <p className="px-5 py-4 text-sm text-[#7395b8]">
+                No anime found for this list.
+              </p>
             )}
           </div>
         </section>
@@ -200,4 +243,3 @@ const ProfileAnimeTab: React.FC<{ userId: number }> = ({ userId }) => {
 };
 
 export default ProfileAnimeTab;
-

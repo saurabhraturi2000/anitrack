@@ -37,8 +37,9 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
     final airingAt = media?.nextAiringEpisode?.airingAt;
 
     double progressValue = 0.0;
-    final effectiveTotalEpisodes =
-        (totalEpisodes != null && totalEpisodes > 0) ? totalEpisodes : progress;
+    final effectiveTotalEpisodes = (totalEpisodes != null && totalEpisodes > 0)
+        ? totalEpisodes
+        : progress;
     if (effectiveTotalEpisodes > 0) {
       progressValue = progress / effectiveTotalEpisodes;
       progressValue = progressValue.clamp(0.0, 1.0);
@@ -57,9 +58,7 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       color: colors.surface.withValues(alpha: 0.95),
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(
@@ -83,7 +82,11 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                     : Image.network(
                         coverUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => ColoredBox(
+                        cacheWidth: (76 *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => ColoredBox(
                           color: colors.surfaceAlt,
                           child: Center(
                             child: Icon(
@@ -103,10 +106,10 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: onSurface,
-                          fontSize: 14,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: onSurface,
+                      fontSize: 14,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -114,12 +117,10 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                   if (nextEpText != null)
                     Text(
                       nextEpText,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(
-                            color: colors.textMuted,
-                            fontSize: 11,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.textMuted,
+                        fontSize: 11,
+                      ),
                     ),
                   const SizedBox(height: 8),
                   Row(
@@ -140,11 +141,11 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                         child: Center(
                           child: Text(
                             progressText,
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: colors.textMuted,
-                                      fontSize: 11,
-                                    ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: colors.textMuted,
+                                  fontSize: 11,
+                                ),
                           ),
                         ),
                       ),
@@ -180,7 +181,9 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                                   : () async {
                                       setState(() => _isSaving = true);
                                       try {
-                                        await widget.onMarkProgress!(progress + 1);
+                                        await widget.onMarkProgress!(
+                                          progress + 1,
+                                        );
                                       } finally {
                                         if (mounted) {
                                           setState(() => _isSaving = false);
@@ -193,15 +196,20 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                                   vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
-                                    border: Border.all(color: colors.accent),
-                                    color: colors.surface.withValues(alpha: 0.4),
-                                    borderRadius: BorderRadius.circular(8)),
+                                  border: Border.all(color: colors.accent),
+                                  color: colors.surface.withValues(alpha: 0.4),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                                 child: Row(
                                   children: [
                                     Text(
-                                      _isSaving ? '...' : (progress + 1).toString(),
+                                      _isSaving
+                                          ? '...'
+                                          : (progress + 1).toString(),
                                       style: TextStyle(
-                                          color: onSurface, fontSize: 13),
+                                        color: onSurface,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     const SizedBox(width: 4),
                                     Icon(
@@ -215,17 +223,20 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                             ),
                       InkWell(
                         borderRadius: BorderRadius.circular(8),
-                        onTap: widget.onOpenDetails ??
+                        onTap:
+                            widget.onOpenDetails ??
                             (media?.id == null
                                 ? null
-                                : () => context
-                                    .push('${Routes.animeDetail}/${media!.id}')),
+                                : () => context.push(
+                                    '${Routes.animeDetail}/${media!.id}',
+                                  )),
                         child: Container(
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                              color: colors.divider,
-                              borderRadius: BorderRadius.circular(8)),
+                            color: colors.divider,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           child: Icon(
                             Icons.more_horiz,
                             color: colors.iconMuted,
@@ -234,7 +245,7 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
                         ),
                       ),
                     ],
-                  )
+                  ),
                 ],
               ),
             ),
@@ -268,4 +279,3 @@ class _HomeAnimeCardState extends ConsumerState<HomeAnimeCard> {
     return '${date.day} $month, $hour12:$minute $period';
   }
 }
-

@@ -2,6 +2,11 @@
 
 This project publishes Android APK releases from GitHub Actions using `.github/workflows/flutter-apk.yml`.
 
+**CI does not run on normal code pushes.** Builds only run when you:
+
+- Push a version tag (`vX.Y.Z`) → Flutter APK release
+- Manually run **Flutter Release APK** or **Deploy Web to GitHub Pages** from the Actions tab
+
 The Android app checks `https://github.com/saurabhraturi2000/anitrack/releases/latest` on launch (every 12h) and from **Settings → Check for updates**, then downloads the release APK and opens the system installer.
 
 ## One-time setup

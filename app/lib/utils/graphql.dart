@@ -60,6 +60,20 @@ query DiscoverAnimeSections(
       r'''
     }
   }
+  releases: Page(page: 1, perPage: 12) {
+    media(
+      type: ANIME
+      sort: POPULARITY_DESC
+      status: RELEASING
+      season: $currentSeason
+      seasonYear: $currentYear
+      isAdult: false
+    ) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
   upcoming: Page(page: 1, perPage: 12) {
     media(
       type: ANIME
@@ -87,6 +101,13 @@ query DiscoverMangaSections {
   }
   popular: Page(page: 1, perPage: 12) {
     media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+  releases: Page(page: 1, perPage: 12) {
+    media(type: MANGA, sort: POPULARITY_DESC, status: RELEASING, isAdult: false) {
 ''' +
       _discoverMediaFields +
       r'''

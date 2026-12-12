@@ -22,7 +22,7 @@ class LocalNotificationService {
     );
 
     try {
-      await _plugin.initialize(initSettings);
+      await _plugin.initialize(settings: initSettings);
 
       await _plugin
           .resolvePlatformSpecificImplementation<
@@ -73,7 +73,12 @@ class LocalNotificationService {
     );
 
     try {
-      await _plugin.show(id, title, body, details);
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details,
+      );
     } catch (_) {
       // Ignore notification failures to keep app stable.
     }

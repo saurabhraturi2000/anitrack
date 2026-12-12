@@ -18,8 +18,20 @@ class DiscoverMangaView extends ConsumerWidget {
 
     return discoverManga.when(
       data: (data) {
-        final trendingManga = data['trendingManga'] as MediaModel;
-        final popularManga = data['popularManga'] as MediaModel;
+        final trendingManga =
+            data['trendingManga'] as MediaModel? ?? MediaModel(media: const []);
+        final popularManga =
+            data['popularManga'] as MediaModel? ?? MediaModel(media: const []);
+        final releasesManga = data['releasesManga'] as MediaModel?;
+
+        if (releasesManga == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            ref.invalidate(discoverMangaProvider);
+          });
+          return Center(
+            child: CircularProgressIndicator(color: colors.accent),
+          );
+        }
 
         return RefreshIndicator(
           color: colors.accent,
@@ -36,9 +48,14 @@ class DiscoverMangaView extends ConsumerWidget {
                 data: trendingManga,
                 detailRouteBasePath: Routes.mangaDetail,
               ),
+              const DiscoverSectionHeader(title: 'Popular'),
+              DiscoverPosterSection(
+                data: popularManga,
+                detailRouteBasePath: Routes.mangaDetail,
+              ),
               const DiscoverSectionHeader(title: 'Releases'),
               DiscoverReleaseSection(
-                data: popularManga,
+                data: releasesManga,
                 detailRouteBasePath: Routes.mangaDetail,
                 seriesLabel: 'Manga',
                 movieLabel: 'One Shot',

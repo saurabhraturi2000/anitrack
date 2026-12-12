@@ -7,9 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final mangaDetailProvider =
     FutureProvider.family<Map<String, dynamic>, int>((ref, mediaId) async {
-  final data = await ApiService().request(
+  final data = await ApiService.instance.request(
     GqlQuery.mediaDetails,
     {'id': mediaId},
+    const Duration(minutes: 2),
   );
   return Map<String, dynamic>.from(data['Media'] as Map? ?? const {});
 });
@@ -30,7 +31,7 @@ class _MangaDetailScreenState extends ConsumerState<MangaDetailScreen> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final mediaAsync = ref.watch(mangaDetailProvider(widget.mediaId));
-    final media = mediaAsync.valueOrNull;
+    final media = mediaAsync.value;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -123,7 +124,7 @@ class _MangaDetailScreenState extends ConsumerState<MangaDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: statuses.contains(selectedStatus)
+                      initialValue: statuses.contains(selectedStatus)
                           ? selectedStatus
                           : 'CURRENT',
                       decoration: const InputDecoration(
@@ -241,7 +242,7 @@ class _MangaDetailScreenState extends ConsumerState<MangaDetailScreen> {
   }) async {
     setState(() => _isMutating = true);
     try {
-      await ApiService().request(
+      await ApiService.instance.request(
         GqlQuery.saveMediaListEntry,
         {
           'mediaId': mediaId,
@@ -249,6 +250,7 @@ class _MangaDetailScreenState extends ConsumerState<MangaDetailScreen> {
           'status': status,
         },
       );
+      ApiService.instance.invalidateCacheContaining('MediaDetails');
       ref.invalidate(mangaDetailProvider(widget.mediaId));
       await ref.read(currentMangaFeedProvider.notifier).refresh();
     } catch (e) {
@@ -264,10 +266,11 @@ class _MangaDetailScreenState extends ConsumerState<MangaDetailScreen> {
   Future<void> _removeFromList(int listEntryId) async {
     setState(() => _isMutating = true);
     try {
-      await ApiService().request(
+      await ApiService.instance.request(
         GqlQuery.deleteMediaListEntry,
         {'id': listEntryId},
       );
+      ApiService.instance.invalidateCacheContaining('MediaDetails');
       ref.invalidate(mangaDetailProvider(widget.mediaId));
       await ref.read(currentMangaFeedProvider.notifier).refresh();
     } catch (e) {
@@ -326,7 +329,17 @@ class _MangaDetailBody extends StatelessWidget {
                 : Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(banner, fit: BoxFit.cover),
+                      Image.network(
+                        banner,
+                        fit: BoxFit.cover,
+                        cacheWidth:
+                            (MediaQuery.sizeOf(context).width *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) =>
+                            ColoredBox(color: colors.surfaceAlt),
+                      ),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -359,8 +372,18 @@ class _MangaDetailBody extends StatelessWidget {
                         height: 156,
                         child: cover == null || cover.toString().isEmpty
                             ? ColoredBox(color: colors.surfaceAlt)
-                            : Image.network(cover.toString(),
-                                fit: BoxFit.cover),
+                            : Image.network(
+                                cover.toString(),
+                                fit: BoxFit.cover,
+                                cacheWidth:
+                                    (108 *
+                                            MediaQuery.devicePixelRatioOf(
+                                                context))
+                                        .round(),
+                                gaplessPlayback: true,
+                                errorBuilder: (_, _, _) =>
+                                    ColoredBox(color: colors.surfaceAlt),
+                              ),
                       ),
                     ),
                     const SizedBox(width: 14),

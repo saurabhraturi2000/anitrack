@@ -38,53 +38,35 @@ class Routes {
   static const String appearance = '/appearance';
 
   static GoRouter buildRouter() {
-    onExit(context, state) async {
-      var exit = false;
-      await ConfirmationDialog.show(
-        context,
-        title: 'Exit?',
-        primaryAction: 'Yes',
-        secondaryAction: 'No',
-        onConfirm: () => exit = true,
-      );
-
-      return exit;
-    }
-
     final routes = [
       GoRoute(
         path: "/",
         redirect: (context, state) async {
-          final isAuthenticated = await _hasValidSession();
+          final isAuthenticated = await AuthStorage.instance.hasValidSession();
           return isAuthenticated ? Routes.home : Routes.discover;
         },
       ),
+      GoRoute(path: splash, builder: (context, state) => const _SplashView()),
       GoRoute(
-        path: splash,
-        builder: (context, state) => const _SplashView(),
+        path: "/auth",
+        builder: (context, state) {
+          final fragment = state.uri.fragment;
+          log(fragment);
+          if (fragment.isEmpty) return const _AuthView(null);
+
+          final params = Uri.splitQueryString(fragment);
+          final token = params['access_token'] ?? '';
+          final expiration = int.tryParse(params['expires_in'] ?? '') ?? -1;
+          if (token.isEmpty || expiration <= 0) return const _AuthView(null);
+
+          return _AuthView((token, expiration));
+        },
       ),
-      GoRoute(
-          path: "/auth",
-          builder: (context, state) {
-            final fragment = state.uri.fragment;
-            log(fragment);
-            if (fragment.isEmpty) return const _AuthView(null);
-
-            final params = Uri.splitQueryString(fragment);
-            final token = params['access_token'] ?? '';
-            final expiration = int.tryParse(params['expires_in'] ?? '') ?? -1;
-            if (token.isEmpty || expiration <= 0) return const _AuthView(null);
-
-            return _AuthView((token, expiration));
-          }),
       GoRoute(
         path: notFound,
         builder: (context, state) => const NotFoundView(),
       ),
-      GoRoute(
-        path: login,
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: login, builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: notifications,
         builder: (context, state) => const NotificationsScreen(),
@@ -115,20 +97,22 @@ class Routes {
           return ScaffoldWithNavBar(child: child);
         },
         routes: [
-          GoRoute(
-            path: home,
-            builder: (context, state) => const HomeScreen(),
-          ),
+          GoRoute(path: home, builder: (context, state) => const HomeScreen()),
           GoRoute(
             path: discover,
             builder: (context, state) => const DiscoverScreen(),
           ),
           GoRoute(
             path: search,
-            builder: (context, state) => SearchScreen(
-              initialCategory: state.uri.queryParameters['category'],
-              scope: state.uri.queryParameters['scope'],
-            ),
+            builder: (context, state) {
+              final scope = state.uri.queryParameters['scope'];
+              final category = state.uri.queryParameters['category'];
+              return SearchScreen(
+                key: ValueKey('search-${scope ?? 'anime'}-${category ?? ''}'),
+                initialCategory: category,
+                scope: scope,
+              );
+            },
           ),
           GoRoute(
             path: profile,
@@ -149,19 +133,8 @@ class Routes {
       routes: routes,
       initialLocation: splash,
       errorBuilder: (context, state) => const NotFoundView(),
-      debugLogDiagnostics: true,
+      debugLogDiagnostics: kDebugMode,
     );
-  }
-
-  static Future<bool> _hasValidSession() async {
-    final token = await AuthStorage.instance.readAccessToken();
-    final expiryTimestamp = await AuthStorage.instance.readExpiryTimestamp();
-    if (token == null || expiryTimestamp == null) {
-      return false;
-    }
-
-    final expiryDate = DateTime.fromMillisecondsSinceEpoch(expiryTimestamp);
-    return DateTime.now().isBefore(expiryDate);
   }
 }
 
@@ -176,10 +149,7 @@ class NotFoundView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '404 Not Found',
-              style: TextTheme.of(context).titleMedium,
-            ),
+            Text('404 Not Found', style: TextTheme.of(context).titleMedium),
             TextButton(
               child: const Text('Go Home'),
               onPressed: () => context.go(Routes.home),
@@ -206,8 +176,7 @@ class __SplashViewState extends State<_SplashView> {
   }
 
   Future<void> _bootstrap() async {
-    await Future.delayed(const Duration(milliseconds: 900));
-    final isAuthenticated = await Routes._hasValidSession();
+    final isAuthenticated = await AuthStorage.instance.hasValidSession();
     if (!mounted) return;
     context.go(isAuthenticated ? Routes.home : Routes.discover);
   }
@@ -215,12 +184,7 @@ class __SplashViewState extends State<_SplashView> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(
-        child: Icon(
-          Icons.flutter_dash,
-          size: 92,
-        ),
-      ),
+      body: Center(child: Icon(Icons.flutter_dash, size: 92)),
     );
   }
 }
@@ -240,18 +204,16 @@ class __AuthViewState extends ConsumerState<_AuthView> {
     super.initState();
 
     // On iOS the in app browser doesn't automatically close after login.
-    closeInAppWebView().onError((_, __) {});
+    closeInAppWebView().onError((_, _) {});
 
     if (widget.credentials == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         log('No credentials');
         // await ConfirmationDialog.show(context, title: 'Invalid credentials');
         // show snackbar
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Invalid credentials'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Invalid credentials')));
         await Future.delayed(const Duration(seconds: 3));
         if (mounted) context.go(Routes.login);
       });
@@ -271,21 +233,14 @@ class __AuthViewState extends ConsumerState<_AuthView> {
 
   @override
   Widget build(BuildContext context) {
-    final expiration = DateTime.now().add(
-      Duration(seconds: widget.credentials?.$2 ?? 0),
-    );
-    return Scaffold(
+    return const Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('Authenticating, please wait...'),
-            // show credentials
             SizedBox(height: 20),
-            // Text('accesstoken: ${widget.credentials?.$1}'),
-            // Text('accesstoken: ${expiration}'),
-            CircularProgressIndicator()
-            // Loader(),
+            CircularProgressIndicator(),
           ],
         ),
       ),
@@ -330,16 +285,15 @@ class ConfirmationDialog extends StatelessWidget {
     String primaryAction = 'Ok',
     String? secondaryAction,
     void Function()? onConfirm,
-  }) =>
-      showDialog(
-        context: context,
-        builder: (context) => ConfirmationDialog._(
-          title: title,
-          content: content,
-          primaryAction: primaryAction,
-          secondaryAction: secondaryAction,
-        ),
-      ).then((ok) => ok == true ? onConfirm?.call() : null);
+  }) => showDialog(
+    context: context,
+    builder: (context) => ConfirmationDialog._(
+      title: title,
+      content: content,
+      primaryAction: primaryAction,
+      secondaryAction: secondaryAction,
+    ),
+  ).then((ok) => ok == true ? onConfirm?.call() : null);
 
   @override
   Widget build(BuildContext context) {
@@ -360,4 +314,3 @@ class ConfirmationDialog extends StatelessWidget {
     );
   }
 }
-

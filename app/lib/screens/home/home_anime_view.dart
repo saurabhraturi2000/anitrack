@@ -1,6 +1,6 @@
+import 'package:anitrack/models/collection_model.dart';
 import 'package:anitrack/screens/home/provider/home_state_provider.dart';
 import 'package:anitrack/screens/home/widgets/home_anime_card.dart';
-import 'package:anitrack/models/collection_model.dart';
 import 'package:anitrack/utils/api_service.dart';
 import 'package:anitrack/utils/graphql.dart';
 import 'package:anitrack/utils/routes.dart';
@@ -24,118 +24,86 @@ class CurrentAnimeView extends ConsumerWidget {
 
     return currentAnimes.when(
       data: (data) {
-        final releasingAnimes = (data["releasing"] as List?) ?? const [];
-        final finishedAnimes = (data["finished"] as List?) ?? const [];
+        final releasingAnimes = data['releasing'] ?? const <Entry>[];
+        final finishedAnimes = data['finished'] ?? const <Entry>[];
+
         return RefreshIndicator(
-          onRefresh: () => ref.refresh(currentAnimesProvider.future),
-          child: SingleChildScrollView(
+          onRefresh: () async {
+            ApiService.instance.invalidateCacheContaining('MediaListCollection');
+            ref.invalidate(currentAnimesProvider);
+            await ref.read(currentAnimesProvider.future);
+          },
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.only(bottom: bottomPadding),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.live_tv_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        "RELEASING",
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.6,
+            slivers: [
+              SliverToBoxAdapter(
+                child: _SectionHeader(
+                  icon: Icons.live_tv_outlined,
+                  title: 'RELEASING',
+                ),
+              ),
+              SliverList.builder(
+                itemCount: releasingAnimes.length,
+                itemBuilder: (context, index) {
+                  final entry = releasingAnimes[index];
+                  return HomeAnimeCard(
+                    key: ValueKey<int?>(entry.media?.id),
+                    data: entry,
+                    onMarkProgress: (nextProgress) => _saveProgress(
+                      context,
+                      ref,
+                      entry,
+                      nextProgress,
+                    ),
+                    onOpenDetails: entry.media?.id == null
+                        ? null
+                        : () => context.push(
+                              '${Routes.animeDetail}/${entry.media!.id}',
                             ),
-                      ),
-                    ],
+                  );
+                },
+              ),
+              if (showFinished) ...[
+                const SliverToBoxAdapter(
+                  child: _SectionHeader(
+                    icon: Icons.done_all,
+                    title: 'FINISHED',
                   ),
                 ),
-                ListView.builder(
-                  shrinkWrap: true,
-                  primary: false,
-                  itemCount: releasingAnimes.length,
+                SliverList.builder(
+                  itemCount: finishedAnimes.length,
                   itemBuilder: (context, index) {
-                    final data = releasingAnimes[index];
+                    final entry = finishedAnimes[index];
                     return HomeAnimeCard(
-                      data: data,
+                      key: ValueKey<int?>(entry.media?.id),
+                      data: entry,
                       onMarkProgress: (nextProgress) => _saveProgress(
                         context,
                         ref,
-                        data,
+                        entry,
                         nextProgress,
                       ),
-                      onOpenDetails: data.media?.id == null
+                      onOpenDetails: entry.media?.id == null
                           ? null
                           : () => context.push(
-                                '${Routes.animeDetail}/${data.media!.id}',
+                                '${Routes.animeDetail}/${entry.media!.id}',
                               ),
                     );
                   },
                 ),
-                if (showFinished) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.done_all,
-                          color: Theme.of(context).colorScheme.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          "FINISHED",
-                          style:
-                              Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.6,
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ListView.builder(
-                    shrinkWrap: true,
-                    primary: false,
-                    itemCount: finishedAnimes.length,
-                    itemBuilder: (context, index) {
-                      final data = finishedAnimes[index];
-                      return HomeAnimeCard(
-                        data: data,
-                        onMarkProgress: (nextProgress) => _saveProgress(
-                          context,
-                          ref,
-                          data,
-                          nextProgress,
-                        ),
-                        onOpenDetails: data.media?.id == null
-                            ? null
-                            : () => context.push(
-                                  '${Routes.animeDetail}/${data.media!.id}',
-                                ),
-                      );
-                    },
-                  ),
-                ],
               ],
-            ),
+              if (bottomPadding > 0)
+                SliverToBoxAdapter(
+                  child: SizedBox(height: bottomPadding),
+                ),
+            ],
           ),
         );
       },
-      error: (error, stack) {
-        // print(stack);
-        return Center(
-          child: Text(
-            error.toString(),
-          ),
-        );
-      },
-      loading: () => Center(
+      error: (error, _) => Center(
+        child: Text(error.toString()),
+      ),
+      loading: () => const Center(
         child: CircularProgressIndicator(),
       ),
     );
@@ -158,7 +126,7 @@ class CurrentAnimeView extends ConsumerWidget {
         : 'CURRENT';
 
     try {
-      await ApiService().request(
+      await ApiService.instance.request(
         GqlQuery.saveMediaListEntry,
         {
           'mediaId': mediaId,
@@ -166,6 +134,7 @@ class CurrentAnimeView extends ConsumerWidget {
           'status': status,
         },
       );
+      ApiService.instance.invalidateCacheContaining('MediaListCollection');
       ref.invalidate(currentAnimesProvider);
     } catch (e) {
       if (!context.mounted) return;
@@ -176,3 +145,34 @@ class CurrentAnimeView extends ConsumerWidget {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.icon, required this.title});
+
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            color: Theme.of(context).colorScheme.primary,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.6,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}

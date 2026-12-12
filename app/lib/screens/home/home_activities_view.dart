@@ -25,7 +25,7 @@ class HomeActivitiesView extends ConsumerWidget {
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
           itemCount: activities.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             return _ActivityCard(activity: activities[index]);
           },
@@ -76,18 +76,18 @@ class _ActivityCard extends StatelessWidget {
                   parsed.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   parsed.subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textMuted,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: colors.textMuted),
                 ),
               ],
             ),
@@ -95,9 +95,9 @@ class _ActivityCard extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             createdText,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.iconMuted,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.iconMuted),
           ),
         ],
       ),
@@ -110,13 +110,13 @@ class _ActivityCard extends StatelessWidget {
       final titleData = media?['title'] as Map<String, dynamic>?;
       final mediaTitle =
           titleData?['english']?.toString().trim().isNotEmpty == true
-              ? titleData!['english'].toString()
-              : (titleData?['romaji']?.toString() ?? 'Updated list');
+          ? titleData!['english'].toString()
+          : (titleData?['romaji']?.toString() ?? 'Updated list');
       final status = activity['status']?.toString() ?? 'Updated';
       final progress = activity['progress']?.toString() ?? '';
       final subtitle = progress.isEmpty ? status : '$status $progress';
-      final cover =
-          (media?['coverImage'] as Map<String, dynamic>?)?['large']?.toString();
+      final cover = (media?['coverImage'] as Map<String, dynamic>?)?['large']
+          ?.toString();
       final mediaType = media?['type']?.toString() ?? '';
       final icon = mediaType == 'MANGA'
           ? Icons.menu_book_rounded
@@ -135,8 +135,8 @@ class _ActivityCard extends StatelessWidget {
       return _ParsedActivity(
         title: user?['name']?.toString() ?? 'Text activity',
         subtitle: text.isEmpty ? 'Posted an update' : text,
-        imageUrl:
-            (user?['avatar'] as Map<String, dynamic>?)?['large']?.toString(),
+        imageUrl: (user?['avatar'] as Map<String, dynamic>?)?['large']
+            ?.toString(),
         fallbackIcon: Icons.edit_note_rounded,
       );
     }
@@ -148,8 +148,8 @@ class _ActivityCard extends StatelessWidget {
       return _ParsedActivity(
         title: user?['name']?.toString() ?? 'Message',
         subtitle: message.isEmpty ? 'Sent a message' : message,
-        imageUrl:
-            (user?['avatar'] as Map<String, dynamic>?)?['large']?.toString(),
+        imageUrl: (user?['avatar'] as Map<String, dynamic>?)?['large']
+            ?.toString(),
         fallbackIcon: Icons.mark_chat_unread_outlined,
       );
     }
@@ -198,7 +198,9 @@ class _LeadingAvatar extends StatelessWidget {
             : Image.network(
                 imageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => ColoredBox(
+                cacheWidth: (44 * MediaQuery.devicePixelRatioOf(context)).round(),
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => ColoredBox(
                   color: colors.surfaceAlt,
                   child: Icon(icon, color: colors.iconMuted, size: 22),
                 ),
@@ -221,4 +223,3 @@ class _ParsedActivity {
   final String? imageUrl;
   final IconData fallbackIcon;
 }
-

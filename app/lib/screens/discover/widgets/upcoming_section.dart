@@ -2,7 +2,7 @@ import 'package:anitrack/models/media_model.dart';
 import 'package:anitrack/widgets/vertical_anime_card.dart';
 import 'package:flutter/material.dart';
 
-class UpcomingSection extends StatefulWidget {
+class UpcomingSection extends StatelessWidget {
   final MediaModel data;
   final String? detailRouteBasePath;
   const UpcomingSection({
@@ -12,24 +12,19 @@ class UpcomingSection extends StatefulWidget {
   });
 
   @override
-  State<UpcomingSection> createState() => _UpcomingSectionState();
-}
-
-class _UpcomingSectionState extends State<UpcomingSection> {
-  @override
   Widget build(BuildContext context) {
+    final items = data.media;
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: 220),
-      child: widget.data.media == null
+      constraints: const BoxConstraints(maxHeight: 220),
+      child: items == null
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: widget.data.media!.length,
+              itemCount: items.length,
               itemBuilder: (context, index) {
-                final media = widget.data.media![index];
                 return VerticalAnimeCard(
-                  media: media,
-                  detailRouteBasePath: widget.detailRouteBasePath,
+                  media: items[index],
+                  detailRouteBasePath: detailRouteBasePath,
                 );
               },
             ),

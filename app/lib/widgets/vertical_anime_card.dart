@@ -14,6 +14,9 @@ class VerticalAnimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final coverUrl = media.coverImage?.large;
+    final title = media.title?.english ?? media.title?.romaji ?? 'Untitled';
+
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: (detailRouteBasePath != null && media.id != null)
@@ -22,27 +25,33 @@ class VerticalAnimeCard extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: Stack(
-              children: [
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
                   width: 140,
-                  decoration: BoxDecoration(
-                    image: DecorationImage(
-                      image: NetworkImage(media.coverImage!.large!),
-                      fit: BoxFit.cover,
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  child: (coverUrl != null && coverUrl.isNotEmpty)
+                      ? Image.network(
+                          coverUrl,
+                          fit: BoxFit.cover,
+                          cacheWidth:
+                              (140 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
+                          gaplessPlayback: true,
+                        )
+                      : ColoredBox(
+                          color: Theme.of(context).colorScheme.surfaceContainer,
+                        ),
                 ),
-              ],
+              ),
             ),
           ),
           Container(
             padding: const EdgeInsets.only(top: 8),
             width: 150,
             child: Text(
-              media.title!.english ?? media.title!.romaji!,
+              title,
               style: const TextStyle(fontSize: 13),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

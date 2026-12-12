@@ -1,12 +1,7 @@
 name: Deploy Web to GitHub Pages
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - web/**
-      - .github/workflows/deploy-web-pages.yml
+  # Manual only — does not run on regular code pushes.
   workflow_dispatch:
 
 permissions:
@@ -51,8 +46,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Rollup Linux binary
-        run: npm install --no-save @rollup/rollup-linux-x64-gnu@$(node -p "require('./node_modules/rollup/package.json').version")
+      - name: Typecheck web app
+        run: npm run typecheck
 
       - name: Build web app
         run: npm run build:pages

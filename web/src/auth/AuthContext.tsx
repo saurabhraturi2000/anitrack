@@ -1,12 +1,21 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   buildAuthorizeUrl,
   clearStoredSession,
   consumeOAuthCallback,
   fetchViewer,
+  getCachedViewer,
   getStoredSession,
   Viewer,
 } from '@/auth/auth';
+import { clearAnilistCache } from '@/services/anilist';
 
 type AuthContextValue = {
   loading: boolean;
@@ -20,46 +29,66 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
-  const [loading, setLoading] = useState(true);
-  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const initialSession = useMemo(() => getStoredSession(), []);
+  const initialViewer = useMemo(
+    () => (initialSession ? getCachedViewer() : null),
+    [initialSession],
+  );
+
+  const [loading, setLoading] = useState(!initialViewer && Boolean(initialSession));
+  const [viewer, setViewer] = useState<Viewer | null>(initialViewer);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
     const initialize = async () => {
-      setLoading(true);
-      setAuthError(null);
+      let callbackConsumed = false;
       try {
-        consumeOAuthCallback();
+        callbackConsumed = Boolean(consumeOAuthCallback());
       } catch (err) {
         clearStoredSession();
+        clearAnilistCache();
+        setViewer(null);
         setAuthError(err instanceof Error ? err.message : 'OAuth callback failed.');
+        setLoading(false);
+        return;
       }
 
       const session = getStoredSession();
       if (!session) {
-        if (isMounted) {
-          setViewer(null);
-          setLoading(false);
-        }
+        setViewer(null);
+        setLoading(false);
         return;
       }
 
+      const cached = callbackConsumed ? null : getCachedViewer();
+      if (cached) {
+        setViewer(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+
       try {
-        const me = await fetchViewer(session.accessToken);
-        if (isMounted) {
+        const me = await fetchViewer(session.accessToken, controller.signal);
+        if (!controller.signal.aborted) {
           setViewer(me);
           setAuthError(null);
         }
       } catch (err) {
-        clearStoredSession();
-        if (isMounted) {
+        if (controller.signal.aborted) return;
+        const status = (err as Error & { status?: number })?.status;
+        if (status === 401 || status === 403 || !cached) {
+          clearStoredSession();
+          clearAnilistCache();
           setViewer(null);
-          setAuthError(err instanceof Error ? err.message : 'Failed to load AniList profile.');
+          setAuthError(
+            err instanceof Error ? err.message : 'Failed to load AniList profile.',
+          );
         }
       } finally {
-        if (isMounted) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
@@ -67,20 +96,21 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
 
     void initialize();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 
-  const login = () => {
+  const login = useCallback(() => {
     const url = buildAuthorizeUrl();
     window.location.assign(url);
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     clearStoredSession();
+    clearAnilistCache();
     setViewer(null);
     setAuthError(null);
-  };
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -91,7 +121,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       login,
       logout,
     }),
-    [authError, loading, viewer]
+    [authError, loading, login, logout, viewer],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

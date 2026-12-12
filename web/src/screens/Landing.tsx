@@ -5,8 +5,10 @@ import { useAuth } from '@/auth/AuthContext';
 
 const APP_DOWNLOAD_URL =
   'https://github.com/saurabhraturi2000/anitrack/releases/latest/download/app-release.apk';
-const WEB_DASHBOARD_SCREENSHOT = `${import.meta.env.BASE_URL}screenshots/web-dashboard.png`;
-const MOBILE_HOME_SCREENSHOT = `${import.meta.env.BASE_URL}screenshots/mobile-home.png`;
+const WEB_DASHBOARD_WEBP = `${import.meta.env.BASE_URL}screenshots/web-dashboard.webp`;
+const WEB_DASHBOARD_PNG = `${import.meta.env.BASE_URL}screenshots/web-dashboard.png`;
+const MOBILE_HOME_WEBP = `${import.meta.env.BASE_URL}screenshots/mobile-home.webp`;
+const MOBILE_HOME_PNG = `${import.meta.env.BASE_URL}screenshots/mobile-home.png`;
 
 const previewItems = [
   { title: 'Watchlist sync', icon: <LayoutGrid className="h-4 w-4" /> },
@@ -27,7 +29,9 @@ const Landing: React.FC = () => {
               <Play className="h-4 w-4 fill-current" />
             </span>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7f93a8]">AniTrack</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7f93a8]">
+                AniTrack
+              </p>
             </div>
           </Link>
 
@@ -81,11 +85,16 @@ const Landing: React.FC = () => {
 
               <div className="mt-10 grid gap-4 sm:grid-cols-3">
                 {previewItems.map((item) => (
-                  <div key={item.title} className="rounded-2xl border border-[#24354a] bg-[#151f2e] p-4">
+                  <div
+                    key={item.title}
+                    className="rounded-2xl border border-[#24354a] bg-[#151f2e] p-4"
+                  >
                     <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f1a27] text-[#3db4f2]">
                       {item.icon}
                     </div>
-                    <p className="mt-4 text-sm font-semibold text-[#f0f1f1]">{item.title}</p>
+                    <p className="mt-4 text-sm font-semibold text-[#f0f1f1]">
+                      {item.title}
+                    </p>
                     <p className="mt-2 text-sm leading-6 text-[#93a8bd]">
                       Browse your synced lists, jump into the web dashboard, or continue from the Android app.
                     </p>
@@ -95,19 +104,33 @@ const Landing: React.FC = () => {
             </div>
 
             <div className="flex justify-center lg:justify-end">
-              <img
-                src={MOBILE_HOME_SCREENSHOT}
-                alt="AniTrack Android app screenshot"
-                className="h-auto max-h-[620px] w-auto max-w-full rounded-[18px] border border-[#24354a] shadow-2xl"
-              />
+              <picture>
+                <source srcSet={MOBILE_HOME_WEBP} type="image/webp" />
+                <img
+                  src={MOBILE_HOME_PNG}
+                  alt="AniTrack Android app screenshot"
+                  width={600}
+                  height={1206}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="h-auto max-h-[620px] w-auto max-w-full rounded-[18px] border border-[#24354a] shadow-2xl"
+                />
+              </picture>
             </div>
 
             <div className="lg:col-span-2">
-              <img
-                src={WEB_DASHBOARD_SCREENSHOT}
-                alt="AniTrack web dashboard screenshot"
-                className="h-auto w-full rounded-[18px] border border-[#24354a] shadow-2xl"
-              />
+              <picture>
+                <source srcSet={WEB_DASHBOARD_WEBP} type="image/webp" />
+                <img
+                  src={WEB_DASHBOARD_PNG}
+                  alt="AniTrack web dashboard screenshot"
+                  width={1440}
+                  height={684}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-auto w-full rounded-[18px] border border-[#24354a] shadow-2xl"
+                />
+              </picture>
             </div>
           </section>
         </main>

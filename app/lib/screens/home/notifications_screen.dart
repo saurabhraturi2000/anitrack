@@ -37,7 +37,7 @@ class NotificationsScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
               itemCount: notifications.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 return _NotificationCard(notification: notifications[index]);
               },
@@ -90,16 +90,16 @@ class _NotificationCard extends StatelessWidget {
                   parsed.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   parsed.subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textMuted,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: colors.textMuted),
                 ),
               ],
             ),
@@ -107,9 +107,9 @@ class _NotificationCard extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             _timeAgo(createdAt),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.iconMuted,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.iconMuted),
           ),
         ],
       ),
@@ -117,22 +117,23 @@ class _NotificationCard extends StatelessWidget {
   }
 
   _ParsedNotification _parse(Map<String, dynamic> item) {
-    final type = item['type']?.toString() ?? item['__typename']?.toString() ?? '';
+    final type =
+        item['type']?.toString() ?? item['__typename']?.toString() ?? '';
     final user = item['user'] as Map<String, dynamic>?;
     final media = item['media'] as Map<String, dynamic>?;
     final thread = item['thread'] as Map<String, dynamic>?;
 
     final userName = user?['name']?.toString();
-    final userAvatar =
-        (user?['avatar'] as Map<String, dynamic>?)?['large']?.toString();
+    final userAvatar = (user?['avatar'] as Map<String, dynamic>?)?['large']
+        ?.toString();
 
     final mediaTitleData = media?['title'] as Map<String, dynamic>?;
     final mediaTitle =
         mediaTitleData?['english']?.toString().trim().isNotEmpty == true
-            ? mediaTitleData!['english'].toString()
-            : (mediaTitleData?['romaji']?.toString() ?? 'Media');
-    final mediaCover =
-        (media?['coverImage'] as Map<String, dynamic>?)?['large']?.toString();
+        ? mediaTitleData!['english'].toString()
+        : (mediaTitleData?['romaji']?.toString() ?? 'Media');
+    final mediaCover = (media?['coverImage'] as Map<String, dynamic>?)?['large']
+        ?.toString();
 
     switch (type) {
       case 'AIRING':
@@ -178,7 +179,9 @@ class _NotificationCard extends StatelessWidget {
       case 'THREAD_SUBSCRIBED':
         return _ParsedNotification(
           title: thread?['title']?.toString() ?? 'Thread update',
-          subtitle: userName != null ? '$userName interacted on a thread.' : 'Thread interaction.',
+          subtitle: userName != null
+              ? '$userName interacted on a thread.'
+              : 'Thread interaction.',
           imageUrl: userAvatar,
           icon: Icons.forum_outlined,
         );
@@ -238,7 +241,9 @@ class _LeadingAvatar extends StatelessWidget {
             : Image.network(
                 imageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => ColoredBox(
+                cacheWidth: (44 * MediaQuery.devicePixelRatioOf(context)).round(),
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => ColoredBox(
                   color: colors.surfaceAlt,
                   child: Icon(icon, color: colors.iconMuted, size: 22),
                 ),

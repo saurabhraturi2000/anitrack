@@ -1,4 +1,4 @@
-// get the current animes and split them into 2 groups one releasing and the finished ones.
+import 'dart:async';
 
 import 'package:anitrack/models/collection_model.dart';
 import 'package:anitrack/models/media_model.dart';
@@ -7,57 +7,79 @@ import 'package:anitrack/utils/auth_provider.dart';
 import 'package:anitrack/utils/graphql.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final currentAnimesProvider = FutureProvider((ref) async {
+const _watchlistCacheTtl = Duration(minutes: 2);
+
+final currentAnimesProvider = FutureProvider<Map<String, List<Entry>>>((ref) async {
   final user = ref.watch(userProvider);
-  final data = await ApiService().request(GqlQuery.currentAnimes, {
-    "userId": user?.id,
-    "type": "ANIME",
-    "status": "CURRENT",
-  });
+  if (user == null) {
+    return const {'releasing': <Entry>[], 'finished': <Entry>[]};
+  }
+
+  final data = await ApiService.instance.request(
+    GqlQuery.currentAnimes,
+    {
+      'userId': user.id,
+      'type': 'ANIME',
+      'status': 'CURRENT',
+    },
+    _watchlistCacheTtl,
+  );
+
   final currentAnime = CollectionModel.fromJson(data);
-  final entries = currentAnime.mediaListCollection?.lists
-          ?.expand((list) => list.entries ?? const <Entry>[])
-          .where((entry) => entry.media != null)
-          .toList() ??
-      const <Entry>[];
+  final releasingAnimes = <Entry>[];
+  final finishedAnimes = <Entry>[];
 
-  // Divide into releasing and finished lists
-  final releasingAnimes = entries
-      .where((anime) => anime.media?.status == Status.RELEASING)
-      .toList();
+  for (final list in currentAnime.mediaListCollection?.lists ?? const <ListElement>[]) {
+    for (final entry in list.entries ?? const <Entry>[]) {
+      final status = entry.media?.status;
+      if (status == Status.RELEASING) {
+        releasingAnimes.add(entry);
+      } else if (status == Status.FINISHED) {
+        finishedAnimes.add(entry);
+      }
+    }
+  }
 
-  final finishedAnimes =
-      entries.where((anime) => anime.media?.status == Status.FINISHED).toList();
   return {
-    "releasing": releasingAnimes,
-    "finished": finishedAnimes,
+    'releasing': releasingAnimes,
+    'finished': finishedAnimes,
   };
 });
 
-final currentMangasProvider = FutureProvider((ref) async {
+final currentMangasProvider = FutureProvider<Map<String, List<Entry>>>((ref) async {
   final user = ref.watch(userProvider);
-  final data = await ApiService().request(GqlQuery.currentAnimes, {
-    "userId": user?.id,
-    "type": "MANGA",
-    "status": "CURRENT",
-  });
+  if (user == null) {
+    return const {'releasing': <Entry>[], 'finished': <Entry>[]};
+  }
+
+  final data = await ApiService.instance.request(
+    GqlQuery.currentAnimes,
+    {
+      'userId': user.id,
+      'type': 'MANGA',
+      'status': 'CURRENT',
+    },
+    _watchlistCacheTtl,
+  );
+
   final currentManga = CollectionModel.fromJson(data);
-  final entries = currentManga.mediaListCollection?.lists
-          ?.expand((list) => list.entries ?? const <Entry>[])
-          .where((entry) => entry.media != null)
-          .toList() ??
-      const <Entry>[];
+  final releasingMangas = <Entry>[];
+  final finishedMangas = <Entry>[];
 
-  final releasingMangas = entries
-      .where((manga) => manga.media?.status == Status.RELEASING)
-      .toList();
-
-  final finishedMangas =
-      entries.where((manga) => manga.media?.status == Status.FINISHED).toList();
+  for (final list in currentManga.mediaListCollection?.lists ?? const <ListElement>[]) {
+    for (final entry in list.entries ?? const <Entry>[]) {
+      final status = entry.media?.status;
+      if (status == Status.RELEASING) {
+        releasingMangas.add(entry);
+      } else if (status == Status.FINISHED) {
+        finishedMangas.add(entry);
+      }
+    }
+  }
 
   return {
-    "releasing": releasingMangas,
-    "finished": finishedMangas,
+    'releasing': releasingMangas,
+    'finished': finishedMangas,
   };
 });
 
@@ -109,21 +131,23 @@ class CurrentMangaFeedState {
 enum MangaLoadPhase { releasing, finished, done }
 
 final currentMangaFeedProvider =
-    StateNotifierProvider<CurrentMangaFeedNotifier, CurrentMangaFeedState>(
-  (ref) => CurrentMangaFeedNotifier(ref),
+    NotifierProvider<CurrentMangaFeedNotifier, CurrentMangaFeedState>(
+  CurrentMangaFeedNotifier.new,
 );
 
-class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
-  CurrentMangaFeedNotifier(this._ref) : super(const CurrentMangaFeedState()) {
-    _loadInitial();
-  }
-
+class CurrentMangaFeedNotifier extends Notifier<CurrentMangaFeedState> {
   static const int _perPage = 15;
 
-  final Ref _ref;
+  @override
+  CurrentMangaFeedState build() {
+    ref.watch(userProvider);
+    scheduleMicrotask(_loadInitial);
+    return const CurrentMangaFeedState(isInitialLoading: true);
+  }
 
-  Future<void> _loadInitial() async {
-    final user = _ref.read(userProvider);
+  Future<void> _loadInitial({bool forceRefresh = false}) async {
+    if (!ref.mounted) return;
+    final user = ref.read(userProvider);
     if (user == null) {
       state = const CurrentMangaFeedState(
         releasingEntries: <Entry>[],
@@ -134,11 +158,15 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
       return;
     }
 
+    if (forceRefresh) {
+      ApiService.instance.invalidateCacheContaining('CurrentMangaPage');
+    }
+
     state = state.copyWith(
       isInitialLoading: true,
       clearError: true,
-      releasingEntries: <Entry>[],
-      finishedEntries: <Entry>[],
+      releasingEntries: const <Entry>[],
+      finishedEntries: const <Entry>[],
       phase: MangaLoadPhase.releasing,
       page: 0,
       hasMore: true,
@@ -148,6 +176,7 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
       state = state.copyWith(isInitialLoading: false);
       await loadMore();
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isInitialLoading: false,
         errorMessage: e.toString(),
@@ -155,9 +184,10 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
     }
   }
 
-  Future<void> refresh() => _loadInitial();
+  Future<void> refresh() => _loadInitial(forceRefresh: true);
 
   Future<void> loadMore() async {
+    if (!ref.mounted) return;
     if (state.isInitialLoading ||
         state.isLoadingMore ||
         state.phase == MangaLoadPhase.done) {
@@ -167,8 +197,10 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
     state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       await _loadNextPhasePage();
+      if (!ref.mounted) return;
       state = state.copyWith(isLoadingMore: false);
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoadingMore: false,
         errorMessage: e.toString(),
@@ -177,7 +209,7 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
   }
 
   Future<void> _loadNextPhasePage() async {
-    if (state.phase == MangaLoadPhase.done) return;
+    if (!ref.mounted || state.phase == MangaLoadPhase.done) return;
     if (!state.hasMore) {
       await _switchToNextPhaseAndPrefetch();
       return;
@@ -187,7 +219,7 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
     final phase = state.phase;
     final status = phase == MangaLoadPhase.releasing ? 'CURRENT' : 'COMPLETED';
 
-    final user = _ref.read(userProvider);
+    final user = ref.read(userProvider);
     if (user == null) {
       state = state.copyWith(
         phase: MangaLoadPhase.done,
@@ -196,7 +228,7 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
       return;
     }
 
-    final data = await ApiService().request(
+    final data = await ApiService.instance.request(
       GqlQuery.currentMangaPage,
       {
         'userId': user.id,
@@ -204,7 +236,10 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
         'perPage': _perPage,
         'status': status,
       },
+      _watchlistCacheTtl,
     );
+
+    if (!ref.mounted) return;
 
     final pageData = data['Page'] as Map<String, dynamic>? ?? const {};
     final pageInfo = pageData['pageInfo'] as Map<String, dynamic>? ?? const {};
@@ -218,9 +253,8 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
       final filtered = items
           .where((manga) => manga.media?.status == Status.RELEASING)
           .toList(growable: false);
-      final merged = List<Entry>.from(state.releasingEntries)..addAll(filtered);
       state = state.copyWith(
-        releasingEntries: merged,
+        releasingEntries: [...state.releasingEntries, ...filtered],
         page: page,
         hasMore: hasNextPage,
       );
@@ -228,9 +262,8 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
       final filtered = items
           .where((manga) => manga.media?.status == Status.FINISHED)
           .toList(growable: false);
-      final merged = List<Entry>.from(state.finishedEntries)..addAll(filtered);
       state = state.copyWith(
-        finishedEntries: merged,
+        finishedEntries: [...state.finishedEntries, ...filtered],
         page: page,
         hasMore: hasNextPage,
       );
@@ -242,6 +275,7 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
   }
 
   Future<void> _switchToNextPhaseAndPrefetch() async {
+    if (!ref.mounted) return;
     if (state.phase == MangaLoadPhase.releasing) {
       state = state.copyWith(
         phase: MangaLoadPhase.finished,
@@ -258,7 +292,6 @@ class CurrentMangaFeedNotifier extends StateNotifier<CurrentMangaFeedState> {
         page: 0,
         hasMore: false,
       );
-      return;
     }
   }
 }
@@ -270,4 +303,3 @@ extension CurrentMangaFeedViewState on CurrentMangaFeedState {
   bool get hasLoadedAnything =>
       releasingEntries.isNotEmpty || finishedEntries.isNotEmpty;
 }
-

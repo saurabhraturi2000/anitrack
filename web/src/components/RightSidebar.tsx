@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import {
   Bell,
   BellDot,
@@ -17,31 +17,11 @@ import {
 import { useAuth } from '@/auth/AuthContext';
 
 type FeedTab = 'activities' | 'notifications';
-type FeedCache = {
-  userId: number;
-  activities: ActivityFeedItem[];
-  notifications: NotificationFeedItem[];
-  activitiesAt: number;
-  notificationsAt: number;
-};
-
-const feedCache: FeedCache = {
-  userId: -1,
-  activities: [],
-  notifications: [],
-  activitiesAt: 0,
-  notificationsAt: 0,
-};
-const CACHE_TTL_MS = 2 * 60 * 1000;
 
 const timeAgo = (epochSeconds?: number) => {
-  if (!epochSeconds) {
-    return '';
-  }
+  if (!epochSeconds) return '';
 
-  const now = Date.now();
-  const then = epochSeconds * 1000;
-  const diffMinutes = Math.floor((now - then) / 60000);
+  const diffMinutes = Math.floor((Date.now() - epochSeconds * 1000) / 60000);
   if (diffMinutes < 1) return 'now';
   if (diffMinutes < 60) return `${diffMinutes}m`;
   const diffHours = Math.floor(diffMinutes / 60);
@@ -51,7 +31,9 @@ const timeAgo = (epochSeconds?: number) => {
   return `${Math.floor(diffDays / 7)}w`;
 };
 
-const ActivityIcon: React.FC<{ kind: ActivityFeedItem['kind'] }> = ({ kind }) => {
+const ActivityIcon: React.FC<{ kind: ActivityFeedItem['kind'] }> = ({
+  kind,
+}) => {
   if (kind === 'anime') return <Tv size={18} />;
   if (kind === 'manga') return <BookOpen size={18} />;
   return <MessageSquareText size={18} />;
@@ -73,6 +55,10 @@ const Avatar: React.FC<{
       <img
         src={image}
         alt=""
+        width={44}
+        height={44}
+        loading="lazy"
+        decoding="async"
         className="h-full w-full object-cover"
       />
     ) : (
@@ -83,15 +69,50 @@ const Avatar: React.FC<{
   </div>
 );
 
+const ActivityRow = memo<{ item: ActivityFeedItem }>(({ item }) => (
+  <div className="flex items-start gap-3 rounded-xl border border-[#24354a] bg-[#151f2e]/90 p-3">
+    <Avatar image={item.image} fallback={<ActivityIcon kind={item.kind} />} />
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-semibold text-gray-100">
+        {item.title}
+      </p>
+      <p className="mt-1 line-clamp-2 text-xs text-gray-400">{item.subtitle}</p>
+    </div>
+    <p className="text-[11px] text-gray-500">{timeAgo(item.createdAt)}</p>
+  </div>
+));
+ActivityRow.displayName = 'ActivityRow';
+
+const NotificationRow = memo<{ item: NotificationFeedItem }>(({ item }) => (
+  <div className="flex items-start gap-3 rounded-xl border border-[#24354a] bg-[#151f2e]/90 p-3">
+    <Avatar
+      image={item.image}
+      fallback={<NotificationIcon type={item.type} />}
+    />
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-semibold text-gray-100">
+        {item.title}
+      </p>
+      <p className="mt-1 line-clamp-2 text-xs text-gray-400">{item.subtitle}</p>
+    </div>
+    <p className="text-[11px] text-gray-500">{timeAgo(item.createdAt)}</p>
+  </div>
+));
+NotificationRow.displayName = 'NotificationRow';
+
 const RightSidebar: React.FC = () => {
   const { isAuthenticated, viewer, login, authError } = useAuth();
   const [activeTab, setActiveTab] = useState<FeedTab>('activities');
   const [activities, setActivities] = useState<ActivityFeedItem[]>([]);
-  const [notifications, setNotifications] = useState<NotificationFeedItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationFeedItem[]>(
+    [],
+  );
   const [loadingActivities, setLoadingActivities] = useState(true);
   const [loadingNotifications, setLoadingNotifications] = useState(true);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
-  const [notificationsError, setNotificationsError] = useState<string | null>(null);
+  const [notificationsError, setNotificationsError] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!isAuthenticated || !viewer) {
@@ -104,78 +125,49 @@ const RightSidebar: React.FC = () => {
       return;
     }
 
-    let isMounted = true;
-    const now = Date.now();
-    const sameUser = feedCache.userId === viewer.id;
-
-    if (sameUser && feedCache.activities.length > 0 && now - feedCache.activitiesAt < CACHE_TTL_MS) {
-      setActivities(feedCache.activities);
-      setLoadingActivities(false);
-      setActivitiesError(null);
-    }
-    if (sameUser && feedCache.notifications.length > 0 && now - feedCache.notificationsAt < CACHE_TTL_MS) {
-      setNotifications(feedCache.notifications);
-      setLoadingNotifications(false);
-      setNotificationsError(null);
-    }
-
-    const loadActivities = async () => {
-      setLoadingActivities(true);
-      setActivitiesError(null);
-      try {
-        const data = await fetchRecentActivities(viewer.id, 10);
-        if (isMounted) {
-          setActivities(data);
-          feedCache.userId = viewer.id;
-          feedCache.activities = data;
-          feedCache.activitiesAt = Date.now();
-        }
-      } catch (err) {
-        if (isMounted) {
-          setActivitiesError(err instanceof Error ? err.message : 'Failed to load activities.');
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingActivities(false);
-        }
-      }
-    };
-
-    const loadNotifications = async () => {
-      setLoadingNotifications(true);
-      setNotificationsError(null);
-      try {
-        const data = await fetchNotifications(10);
-        if (isMounted) {
-          setNotifications(data);
-          feedCache.userId = viewer.id;
-          feedCache.notifications = data;
-          feedCache.notificationsAt = Date.now();
-        }
-      } catch (err) {
-        if (isMounted) {
-          setNotificationsError(err instanceof Error ? err.message : 'Failed to load notifications.');
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingNotifications(false);
-        }
-      }
-    };
+    const controller = new AbortController();
 
     if (activeTab === 'activities') {
-      if (!(sameUser && feedCache.activities.length > 0 && now - feedCache.activitiesAt < CACHE_TTL_MS)) {
-        void loadActivities();
-      }
+      setLoadingActivities(true);
+      setActivitiesError(null);
+      fetchRecentActivities(viewer.id, 10, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted) setActivities(data);
+        })
+        .catch((err) => {
+          if (!controller.signal.aborted) {
+            setActivitiesError(
+              err instanceof Error
+                ? err.message
+                : 'Failed to load activities.',
+            );
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingActivities(false);
+        });
     } else {
-      if (!(sameUser && feedCache.notifications.length > 0 && now - feedCache.notificationsAt < CACHE_TTL_MS)) {
-        void loadNotifications();
-      }
+      setLoadingNotifications(true);
+      setNotificationsError(null);
+      fetchNotifications(10, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted) setNotifications(data);
+        })
+        .catch((err) => {
+          if (!controller.signal.aborted) {
+            setNotificationsError(
+              err instanceof Error
+                ? err.message
+                : 'Failed to load notifications.',
+            );
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingNotifications(false);
+        });
     }
 
-    return () => {
-      isMounted = false;
-    };
+    return () => controller.abort();
   }, [activeTab, isAuthenticated, viewer]);
 
   return (
@@ -208,7 +200,9 @@ const RightSidebar: React.FC = () => {
       <div className="feed-scroll flex-1 overflow-y-auto p-4 space-y-3">
         {!isAuthenticated && (
           <div className="rounded-xl border border-[#24354a] bg-[#151f2e]/90 p-4">
-            <p className="text-sm font-semibold text-gray-100">Connect AniList</p>
+            <p className="text-sm font-semibold text-gray-100">
+              Connect AniList
+            </p>
             <p className="mt-1 text-xs text-gray-400">
               Sign in to see your activities and notifications.
             </p>
@@ -226,30 +220,30 @@ const RightSidebar: React.FC = () => {
 
         {isAuthenticated && activeTab === 'activities' && (
           <>
-            {loadingActivities && <p className="text-xs text-gray-500">Loading activities...</p>}
-            {activitiesError && <p className="text-xs text-red-400">{activitiesError}</p>}
-            {!loadingActivities && !activitiesError && activities.length === 0 && (
-              <p className="text-xs text-gray-500">No recent activities yet.</p>
+            {loadingActivities && (
+              <p className="text-xs text-gray-500">Loading activities...</p>
             )}
+            {activitiesError && (
+              <p className="text-xs text-red-400">{activitiesError}</p>
+            )}
+            {!loadingActivities &&
+              !activitiesError &&
+              activities.length === 0 && (
+                <p className="text-xs text-gray-500">
+                  No recent activities yet.
+                </p>
+              )}
             {activities.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-start gap-3 rounded-xl border border-[#24354a] bg-[#151f2e]/90 p-3"
-              >
-                <Avatar image={item.image} fallback={<ActivityIcon kind={item.kind} />} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-gray-100">{item.title}</p>
-                  <p className="mt-1 line-clamp-2 text-xs text-gray-400">{item.subtitle}</p>
-                </div>
-                <p className="text-[11px] text-gray-500">{timeAgo(item.createdAt)}</p>
-              </div>
+              <ActivityRow key={item.id} item={item} />
             ))}
           </>
         )}
 
         {isAuthenticated && activeTab === 'notifications' && (
           <>
-            {loadingNotifications && <p className="text-xs text-gray-500">Loading notifications...</p>}
+            {loadingNotifications && (
+              <p className="text-xs text-gray-500">Loading notifications...</p>
+            )}
             {notificationsError && (
               <p className="text-xs text-red-400">
                 {notificationsError.includes('Unauthorized')
@@ -257,21 +251,13 @@ const RightSidebar: React.FC = () => {
                   : notificationsError}
               </p>
             )}
-            {!loadingNotifications && !notificationsError && notifications.length === 0 && (
-              <p className="text-xs text-gray-500">No notifications yet.</p>
-            )}
+            {!loadingNotifications &&
+              !notificationsError &&
+              notifications.length === 0 && (
+                <p className="text-xs text-gray-500">No notifications yet.</p>
+              )}
             {notifications.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-start gap-3 rounded-xl border border-[#24354a] bg-[#151f2e]/90 p-3"
-              >
-                <Avatar image={item.image} fallback={<NotificationIcon type={item.type} />} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-gray-100">{item.title}</p>
-                  <p className="mt-1 line-clamp-2 text-xs text-gray-400">{item.subtitle}</p>
-                </div>
-                <p className="text-[11px] text-gray-500">{timeAgo(item.createdAt)}</p>
-              </div>
+              <NotificationRow key={item.id} item={item} />
             ))}
           </>
         )}

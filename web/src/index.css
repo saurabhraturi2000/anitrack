@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #0b1622;
+    color: #f0f1f1;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 0px;
+    background: transparent;
+  }
+}
+
+.watchlist-scroll,
+.profile-scroll,
+.feed-scroll,
+.landing-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #3db4f2 #0f1a27;
+}
+
+.watchlist-scroll::-webkit-scrollbar,
+.profile-scroll::-webkit-scrollbar,
+.feed-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.landing-scroll::-webkit-scrollbar {
+  width: 12px;
+  background: #0f1a27;
+}
+
+.watchlist-scroll::-webkit-scrollbar-track,
+.profile-scroll::-webkit-scrollbar-track,
+.feed-scroll::-webkit-scrollbar-track {
+  background: #0f1a27;
+  border-radius: 999px;
+}
+
+.landing-scroll::-webkit-scrollbar-track {
+  background: #0f1a27;
+}
+
+.watchlist-scroll::-webkit-scrollbar-thumb,
+.profile-scroll::-webkit-scrollbar-thumb,
+.feed-scroll::-webkit-scrollbar-thumb,
+.landing-scroll::-webkit-scrollbar-thumb {
+  background: #3db4f2;
+  border-radius: 999px;
+  border: 2px solid #0f1a27;
+}
+
+.watchlist-scroll::-webkit-scrollbar-thumb:hover,
+.profile-scroll::-webkit-scrollbar-thumb:hover,
+.feed-scroll::-webkit-scrollbar-thumb:hover,
+.landing-scroll::-webkit-scrollbar-thumb:hover {
+  background: #66c6ff;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}

@@ -65,6 +65,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
 class AppThemeFactory {
   const AppThemeFactory._();
 
+  static final Map<(AppStyle, Brightness, String), ThemeData> _themeCache =
+      <(AppStyle, Brightness, String), ThemeData>{};
+
   static AppPalette paletteFor(AppStyle style, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     switch (style) {
@@ -142,6 +145,10 @@ class AppThemeFactory {
     required Brightness brightness,
     required String fontFamily,
   }) {
+    final key = (style, brightness, fontFamily);
+    final cached = _themeCache[key];
+    if (cached != null) return cached;
+
     final palette = paletteFor(style, brightness);
     final base = ThemeData(
       useMaterial3: true,
@@ -198,8 +205,8 @@ class AppThemeFactory {
       ),
     );
 
-    return base.copyWith(
-      extensions: [palette],
-    );
+    final built = base.copyWith(extensions: [palette]);
+    _themeCache[key] = built;
+    return built;
   }
 }

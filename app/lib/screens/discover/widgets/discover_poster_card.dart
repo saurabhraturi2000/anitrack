@@ -32,9 +32,6 @@ class DiscoverPosterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final imageUrl = media.coverImage?.large;
-    final meta = media.compactPopularity.isNotEmpty
-        ? media.compactPopularity
-        : (media.averageScore != null ? '${media.averageScore}%' : '');
 
     return InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -48,7 +45,6 @@ class DiscoverPosterCard extends StatelessWidget {
           children: [
             Expanded(
               child: Stack(
-                clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(
                     child: ClipRRect(
@@ -84,52 +80,26 @@ class DiscoverPosterCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    bottom: -10,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: colors.surfaceAlt,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: colors.background,
-                            width: 2,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: colors.accent,
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Icon(_formatIcon, size: 14, color: colors.iconMuted),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textMuted,
-                      ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    media.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textMuted,
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ],
@@ -157,11 +127,10 @@ class DiscoverPosterSection extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 228,
+      height: 220,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, index) {

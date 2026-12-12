@@ -25,13 +25,23 @@ class ProfileScreen extends ConsumerWidget {
                       clipBehavior: Clip.none,
                       children: [
                         Container(
-                          height: MediaQuery.of(context).size.height * 0.2,
+                          height: MediaQuery.sizeOf(context).height * 0.2,
                           width: double.infinity,
                           decoration: BoxDecoration(
-                            image: DecorationImage(
-                              image: NetworkImage(user.bannerImage ?? ''),
-                              fit: BoxFit.cover,
-                            ), // Change to your preferred color
+                            color: colors.surfaceAlt,
+                            image: (user.bannerImage != null &&
+                                    user.bannerImage!.isNotEmpty)
+                                ? DecorationImage(
+                                    image: ResizeImage(
+                                      NetworkImage(user.bannerImage!),
+                                      width: (MediaQuery.sizeOf(context).width *
+                                              MediaQuery.devicePixelRatioOf(
+                                                  context))
+                                          .round(),
+                                    ),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
                           ),
                         ),
                         // User Avatar
@@ -40,8 +50,16 @@ class ProfileScreen extends ConsumerWidget {
                           left: 20,
                           child: CircleAvatar(
                             radius: 40,
-                            backgroundImage: NetworkImage(user.avatarUrl),
-                            // backgroundColor: Colors.white,
+                            backgroundColor: colors.surface,
+                            backgroundImage: user.avatarUrl.isNotEmpty
+                                ? ResizeImage(
+                                    NetworkImage(user.avatarUrl),
+                                    width: (80 *
+                                            MediaQuery.devicePixelRatioOf(
+                                                context))
+                                        .round(),
+                                  )
+                                : null,
                           ),
                         ),
                       ],

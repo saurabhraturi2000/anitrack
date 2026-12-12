@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import {
   DiscoverFilters,
   DiscoverMediaItem,
   fetchDiscoverSections,
   fetchGenres,
-} from "@/services/anilist";
+} from '@/services/anilist';
 
 type FilterState = {
   search: string;
@@ -16,6 +16,70 @@ type FilterState = {
   status: string;
 };
 
+const YEAR_OPTIONS = ['Any', '2026', '2025', '2024', '2023', '2022'];
+const SEASON_OPTIONS = ['Any', 'WINTER', 'SPRING', 'SUMMER', 'FALL'];
+const FORMAT_OPTIONS = [
+  'Any',
+  'TV',
+  'TV_SHORT',
+  'MOVIE',
+  'ONA',
+  'OVA',
+  'SPECIAL',
+  'MUSIC',
+];
+const STATUS_OPTIONS = [
+  'Any',
+  'RELEASING',
+  'FINISHED',
+  'NOT_YET_RELEASED',
+  'HIATUS',
+  'CANCELLED',
+];
+
+const DiscoverCard = memo<{ item: DiscoverMediaItem }>(({ item }) => (
+  <div className="min-w-0">
+    <div className="aspect-[3/4] overflow-hidden rounded bg-[#12263f]">
+      {item.image ? (
+        <img
+          src={item.image}
+          alt={item.title}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center text-xs text-[#6f93b7]">
+          No Cover
+        </div>
+      )}
+    </div>
+    <div className="mt-2 flex items-start gap-2">
+      <span
+        className={`mt-1 inline-block h-3 w-3 shrink-0 rounded-full ${
+          item.status === 'RELEASING' ? 'bg-[#f2a166]' : 'bg-[#3db4f2]'
+        }`}
+      />
+      <p className="line-clamp-2 text-sm leading-5 text-[#9ec2e5]">
+        {item.title}
+      </p>
+    </div>
+  </div>
+));
+DiscoverCard.displayName = 'DiscoverCard';
+
+const SkeletonRow: React.FC<{ prefix: string }> = ({ prefix }) => (
+  <div className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-6">
+    {Array.from({ length: 6 }, (_, idx) => (
+      <div key={`${prefix}-${idx}`} className="animate-pulse">
+        <div className="aspect-[3/4] rounded bg-[#12263f]" />
+        <div className="mt-2 h-4 w-5/6 rounded bg-[#12263f]" />
+        <div className="mt-2 h-4 w-3/4 rounded bg-[#12263f]" />
+      </div>
+    ))}
+  </div>
+);
+
 const Discover: React.FC = () => {
   const [genres, setGenres] = useState<string[]>([]);
   const [trending, setTrending] = useState<DiscoverMediaItem[]>([]);
@@ -23,125 +87,102 @@ const Discover: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>({
-    search: "",
-    genre: "",
-    year: "",
-    season: "",
-    format: "",
-    status: "",
+    search: '',
+    genre: '',
+    year: '',
+    season: '',
+    format: '',
+    status: '',
   });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   useEffect(() => {
-    let isActive = true;
-
-    const loadGenres = async () => {
-      try {
-        const items = await fetchGenres(50);
-        if (isActive) setGenres(items);
-      } catch {
-        if (isActive) setGenres([]);
-      }
-    };
-
-    void loadGenres();
-    return () => {
-      isActive = false;
-    };
+    const controller = new AbortController();
+    fetchGenres(50, controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setGenres(items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGenres([]);
+      });
+    return () => controller.abort();
   }, []);
 
-  const mappedFilters = useMemo<DiscoverFilters>(() => {
+  useEffect(() => {
+    const trimmed = filters.search.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [debouncedSearch, filters.search]);
+
+  const activeFilters = useMemo<DiscoverFilters>(() => {
     const yearNum = Number(filters.year);
     return {
-      type: "ANIME",
-      search: filters.search.trim() || undefined,
+      type: 'ANIME',
+      search: debouncedSearch || undefined,
       genre: filters.genre || undefined,
       year: Number.isFinite(yearNum) && yearNum > 0 ? yearNum : undefined,
-      season: (filters.season || undefined) as DiscoverFilters["season"],
-      format: (filters.format || undefined) as DiscoverFilters["format"],
-      status: (filters.status || undefined) as DiscoverFilters["status"],
+      season: (filters.season || undefined) as DiscoverFilters['season'],
+      format: (filters.format || undefined) as DiscoverFilters['format'],
+      status: (filters.status || undefined) as DiscoverFilters['status'],
     };
-  }, [filters]);
-
-  const debouncedFilters = useMemo(() => mappedFilters, [mappedFilters]);
-
-  const [queryKey, setQueryKey] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQueryKey(JSON.stringify(debouncedFilters));
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [debouncedFilters]);
+  }, [
+    debouncedSearch,
+    filters.format,
+    filters.genre,
+    filters.season,
+    filters.status,
+    filters.year,
+  ]);
 
   useEffect(() => {
-    if (!queryKey) return;
-    let isActive = true;
+    const controller = new AbortController();
 
     const loadDiscoverData = async () => {
       setLoading(true);
       setError(null);
       try {
         const sections = await fetchDiscoverSections(
-          JSON.parse(queryKey) as DiscoverFilters,
+          activeFilters,
           6,
+          controller.signal,
         );
 
-        if (!isActive) return;
+        if (controller.signal.aborted) return;
         setTrending(sections.trending);
         setPopular(sections.popular);
       } catch (err) {
-        if (!isActive) return;
+        if (controller.signal.aborted) return;
         setError(
-          err instanceof Error ? err.message : "Failed to load discover data.",
+          err instanceof Error ? err.message : 'Failed to load discover data.',
         );
       } finally {
-        if (isActive) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     void loadDiscoverData();
-    return () => {
-      isActive = false;
-    };
-  }, [queryKey]);
+    return () => controller.abort();
+  }, [activeFilters]);
 
-  const handleFilterChange = (key: keyof FilterState, value: string) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const renderCard = (item: DiscoverMediaItem) => (
-    <div key={item.id} className="min-w-0">
-      <div className="aspect-[3/4] overflow-hidden rounded bg-[#12263f]">
-        <img
-          src={
-            item.image || "https://placehold.co/360x480/12263f/eaf4ff?text=Ani"
-          }
-          alt={item.title}
-          className="h-full w-full object-cover"
-        />
-      </div>
-      <div className="mt-2 flex items-start gap-2">
-        <span
-          className={`mt-1 inline-block h-3 w-3 shrink-0 rounded-full ${
-            item.status === "RELEASING" ? "bg-[#f2a166]" : "bg-[#3db4f2]"
-          }`}
-        />
-        <p className="line-clamp-2 text-sm leading-5 text-[#9ec2e5]">
-          {item.title}
-        </p>
-      </div>
-    </div>
+  const handleFilterChange = useCallback(
+    (key: keyof FilterState, value: string) => {
+      setFilters((prev) => ({ ...prev, [key]: value }));
+    },
+    [],
   );
 
-  const renderSkeletonRow = (prefix: string) => (
-    <div className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-6">
-      {Array.from({ length: 6 }, (_, idx) => (
-        <div key={`${prefix}-${idx}`} className="animate-pulse">
-          <div className="aspect-[3/4] rounded bg-[#12263f]" />
-          <div className="mt-2 h-4 w-5/6 rounded bg-[#12263f]" />
-          <div className="mt-2 h-4 w-3/4 rounded bg-[#12263f]" />
-        </div>
-      ))}
-    </div>
+  const selectFields = useMemo(
+    () => [
+      { key: 'genre' as const, label: 'Genres', options: ['Any', ...genres] },
+      { key: 'year' as const, label: 'Year', options: YEAR_OPTIONS },
+      { key: 'season' as const, label: 'Season', options: SEASON_OPTIONS },
+      { key: 'format' as const, label: 'Format', options: FORMAT_OPTIONS },
+      { key: 'status' as const, label: 'Airing Status', options: STATUS_OPTIONS },
+    ],
+    [genres],
   );
 
   return (
@@ -156,65 +197,25 @@ const Discover: React.FC = () => {
               <Search size={15} className="text-[#5a7ea3]" />
               <input
                 value={filters.search}
-                onChange={(e) => handleFilterChange("search", e.target.value)}
+                onChange={(e) => handleFilterChange('search', e.target.value)}
                 placeholder="Search"
                 className="w-full bg-transparent px-2 py-3 text-sm text-[#d6e9ff] outline-none placeholder:text-[#5a7ea3]"
               />
             </div>
           </div>
 
-          {[
-            { key: "genre", label: "Genres", options: ["Any", ...genres] },
-            {
-              key: "year",
-              label: "Year",
-              options: ["Any", "2026", "2025", "2024", "2023", "2022"],
-            },
-            {
-              key: "season",
-              label: "Season",
-              options: ["Any", "WINTER", "SPRING", "SUMMER", "FALL"],
-            },
-            {
-              key: "format",
-              label: "Format",
-              options: [
-                "Any",
-                "TV",
-                "TV_SHORT",
-                "MOVIE",
-                "ONA",
-                "OVA",
-                "SPECIAL",
-                "MUSIC",
-              ],
-            },
-            {
-              key: "status",
-              label: "Airing Status",
-              options: [
-                "Any",
-                "RELEASING",
-                "FINISHED",
-                "NOT_YET_RELEASED",
-                "HIATUS",
-                "CANCELLED",
-              ],
-            },
-          ].map((item) => (
+          {selectFields.map((item) => (
             <div key={item.key} className="xl:col-span-1">
               <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-[#9cc2e5]">
                 {item.label}
               </label>
               <div className="relative">
                 <select
-                  value={
-                    (filters[item.key as keyof FilterState] || "Any") as string
-                  }
+                  value={filters[item.key] || 'Any'}
                   onChange={(e) =>
                     handleFilterChange(
-                      item.key as keyof FilterState,
-                      e.target.value === "Any" ? "" : e.target.value,
+                      item.key,
+                      e.target.value === 'Any' ? '' : e.target.value,
                     )
                   }
                   className="w-full appearance-none rounded bg-[#11243f] px-4 py-3 text-sm text-[#9ec2e5] outline-none"
@@ -253,10 +254,12 @@ const Discover: React.FC = () => {
             </button>
           </div>
           {loading ? (
-            renderSkeletonRow("trend")
+            <SkeletonRow prefix="trend" />
           ) : (
             <div className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-6">
-              {trending.map(renderCard)}
+              {trending.map((item) => (
+                <DiscoverCard key={item.id} item={item} />
+              ))}
             </div>
           )}
         </section>
@@ -271,10 +274,12 @@ const Discover: React.FC = () => {
             </button>
           </div>
           {loading ? (
-            renderSkeletonRow("pop")
+            <SkeletonRow prefix="pop" />
           ) : (
             <div className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-6">
-              {popular.map(renderCard)}
+              {popular.map((item) => (
+                <DiscoverCard key={item.id} item={item} />
+              ))}
             </div>
           )}
         </section>
