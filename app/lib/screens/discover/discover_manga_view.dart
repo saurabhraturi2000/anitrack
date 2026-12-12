@@ -55,8 +55,6 @@ class DiscoverMangaView extends ConsumerWidget {
               DiscoverReleaseSection(
                 data: releasesManga,
                 detailRouteBasePath: Routes.mangaDetail,
-                seriesLabel: 'Manga',
-                movieLabel: 'One Shot',
               ),
             ],
           ),

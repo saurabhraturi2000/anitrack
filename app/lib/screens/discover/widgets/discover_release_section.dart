@@ -3,142 +3,40 @@ import 'package:anitrack/utils/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-enum ReleaseFilter { all, series, movie }
-
-class DiscoverReleaseSection extends StatefulWidget {
+class DiscoverReleaseSection extends StatelessWidget {
   const DiscoverReleaseSection({
     super.key,
     required this.data,
     this.detailRouteBasePath,
-    this.filters = const [
-      ReleaseFilter.all,
-      ReleaseFilter.series,
-      ReleaseFilter.movie,
-    ],
-    this.seriesLabel = 'TV',
-    this.movieLabel = 'Movie',
   });
 
   final MediaModel data;
   final String? detailRouteBasePath;
-  final List<ReleaseFilter> filters;
-  final String seriesLabel;
-  final String movieLabel;
-
-  @override
-  State<DiscoverReleaseSection> createState() => _DiscoverReleaseSectionState();
-}
-
-class _DiscoverReleaseSectionState extends State<DiscoverReleaseSection> {
-  ReleaseFilter _selected = ReleaseFilter.all;
-
-  List<Media> get _filtered {
-    final items = widget.data.media ?? const <Media>[];
-    switch (_selected) {
-      case ReleaseFilter.all:
-        return items;
-      case ReleaseFilter.series:
-        return items
-            .where(
-              (m) =>
-                  m.format == 'TV' ||
-                  m.format == 'TV_SHORT' ||
-                  m.format == 'ONA' ||
-                  m.format == 'OVA' ||
-                  m.format == 'SPECIAL' ||
-                  m.format == 'MANGA' ||
-                  m.format == 'NOVEL' ||
-                  m.format == null,
-            )
-            .toList();
-      case ReleaseFilter.movie:
-        return items
-            .where((m) => m.format == 'MOVIE' || m.format == 'ONE_SHOT')
-            .toList();
-    }
-  }
-
-  String _labelFor(ReleaseFilter filter) {
-    switch (filter) {
-      case ReleaseFilter.all:
-        return 'All';
-      case ReleaseFilter.series:
-        return widget.seriesLabel;
-      case ReleaseFilter.movie:
-        return widget.movieLabel;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final items = _filtered;
+    final items = data.media ?? const <Media>[];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 36,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: widget.filters.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final filter = widget.filters[index];
-              final active = filter == _selected;
-              return GestureDetector(
-                onTap: () => setState(() => _selected = filter),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: active ? colors.accent : colors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: active ? colors.accent : colors.divider,
-                    ),
-                  ),
-                  child: Text(
-                    _labelFor(filter),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: active ? colors.actionText : colors.textMuted,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 168,
-          child: items.isEmpty
-              ? Center(
-                  child: Text(
-                    'No releases',
-                    style: TextStyle(color: colors.textMuted),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    return DiscoverReleaseCard(
-                      media: items[index],
-                      detailRouteBasePath: widget.detailRouteBasePath,
-                    );
-                  },
-                ),
-        ),
-      ],
+    return SizedBox(
+      height: 168,
+      child: items.isEmpty
+          ? Center(
+              child: Text(
+                'No releases',
+                style: TextStyle(color: colors.textMuted),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => DiscoverReleaseCard(
+                media: items[index],
+                detailRouteBasePath: detailRouteBasePath,
+              ),
+            ),
     );
   }
 }
@@ -248,9 +146,12 @@ class DiscoverReleaseCard extends StatelessWidget {
                           : Image.network(
                               imageUrl,
                               fit: BoxFit.cover,
-                              cacheWidth: (width *
-                                      MediaQuery.devicePixelRatioOf(context))
-                                  .round(),
+                              cacheWidth:
+                                  (width *
+                                          MediaQuery.devicePixelRatioOf(
+                                            context,
+                                          ))
+                                      .round(),
                               gaplessPlayback: true,
                               errorBuilder: (_, _, _) =>
                                   ColoredBox(color: colors.surface),
@@ -321,7 +222,9 @@ class DiscoverReleaseCard extends StatelessWidget {
               media.displayTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 2),
             Text(

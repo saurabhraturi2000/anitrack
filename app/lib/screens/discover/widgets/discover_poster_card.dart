@@ -34,53 +34,30 @@ class DiscoverPosterCard extends StatelessWidget {
     final imageUrl = media.coverImage?.large;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
       onTap: (detailRouteBasePath != null && media.id != null)
           ? () => context.push('$detailRouteBasePath/${media.id}')
           : null,
       child: SizedBox(
         width: width,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: imageUrl == null
-                          ? ColoredBox(color: colors.surface)
-                          : Image.network(
-                              imageUrl,
-                              fit: BoxFit.cover,
-                              cacheWidth: (width *
-                                      MediaQuery.devicePixelRatioOf(context))
-                                  .round(),
-                              gaplessPlayback: true,
-                              errorBuilder: (_, _, _) =>
-                                  ColoredBox(color: colors.surface),
-                            ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        shape: BoxShape.circle,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: imageUrl == null
+                    ? ColoredBox(color: colors.surface)
+                    : Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        cacheWidth:
+                            (width * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) =>
+                            ColoredBox(color: colors.surface),
                       ),
-                      child: const Icon(
-                        Icons.more_horiz,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
             const SizedBox(height: 8),
@@ -93,10 +70,9 @@ class DiscoverPosterCard extends StatelessWidget {
                     media.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textMuted,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
