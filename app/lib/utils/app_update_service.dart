@@ -46,25 +46,24 @@ class AppUpdateService {
 
   bool get isSupported => !kIsWeb && Platform.isAndroid;
 
-  Uri get _latestReleaseUri => Uri.https(
-        'api.github.com',
-        '/repos/$owner/$repo/releases/latest',
-      );
+  Uri get _latestReleaseUri =>
+      Uri.https('api.github.com', '/repos/$owner/$repo/releases/latest');
 
   Future<AppUpdateInfo?> checkForUpdate({bool ignoreSkipped = false}) async {
     if (!isSupported) return null;
 
     final packageInfo = await PackageInfo.fromPlatform();
-    final response = await _client.get(
-      _latestReleaseUri,
-      headers: const {
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'anitrack-android',
-      },
-    );
+    final response = await _client
+        .get(
+          _latestReleaseUri,
+          headers: const {
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'anitrack-android',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
 
-    if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw Exception('GitHub release check failed (${response.statusCode})');
     }
@@ -74,18 +73,24 @@ class AppUpdateService {
       throw Exception('Unexpected GitHub release payload');
     }
 
-    await _markChecked();
-
     final tagName = decoded['tag_name']?.toString() ?? '';
     final version = normalizeVersion(tagName);
-    if (version.isEmpty) return null;
+    if (version.isEmpty) {
+      throw Exception('The latest GitHub release has no version.');
+    }
 
     final current = normalizeVersion(packageInfo.version);
-    if (!isNewerVersion(version, current)) return null;
+    if (!isNewerVersion(version, current)) {
+      await _markChecked();
+      return null;
+    }
 
     if (!ignoreSkipped) {
       final skipped = await getSkippedVersion();
-      if (skipped != null && skipped == version) return null;
+      if (skipped == version) {
+        await _markChecked();
+        return null;
+      }
     }
 
     final assets = decoded['assets'];
@@ -106,12 +111,14 @@ class AppUpdateService {
       throw Exception('Latest release has no APK asset');
     }
 
+    await _markChecked();
     return AppUpdateInfo(
       version: version,
       tagName: tagName,
       apkUrl: apkUrl,
       releaseNotes: decoded['body']?.toString().trim() ?? '',
-      htmlUrl: decoded['html_url']?.toString() ??
+      htmlUrl:
+          decoded['html_url']?.toString() ??
           'https://github.com/$owner/$repo/releases/tag/$tagName',
       publishedAt: DateTime.tryParse(decoded['published_at']?.toString() ?? ''),
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anitrack/utils/app_update_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:url_launcher/url_launcher.dart';
 
 enum AppUpdatePhase {
@@ -50,18 +51,18 @@ class AppUpdateState {
 }
 
 class AppUpdateController extends Notifier<AppUpdateState> {
-  late final AppUpdateService _service;
-  bool _dialogVisible = false;
+  AppUpdateController({AppUpdateService? service})
+    : _service = service ?? AppUpdateService();
+
+  final AppUpdateService _service;
 
   @override
   AppUpdateState build() {
-    _service = AppUpdateService();
-    ref.keepAlive();
-
     if (_service.isSupported) {
-      Future<void>.delayed(const Duration(seconds: 4), () {
+      final timer = Timer(const Duration(seconds: 4), () {
         unawaited(checkForUpdates(manual: false));
       });
+      ref.onDispose(timer.cancel);
     }
 
     return const AppUpdateState();
@@ -79,27 +80,26 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       return;
     }
 
-    if (!manual && state.phase == AppUpdatePhase.checking) return;
-    if (!manual &&
-        (state.phase == AppUpdatePhase.downloading ||
-            state.phase == AppUpdatePhase.installing)) {
+    if (state.phase == AppUpdatePhase.checking ||
+        state.phase == AppUpdatePhase.downloading ||
+        state.phase == AppUpdatePhase.installing) {
       return;
     }
 
-    if (!manual) {
-      final shouldCheck = await _service.shouldAutoCheck();
-      if (!shouldCheck) return;
-    }
-
-    state = state.copyWith(
-      phase: AppUpdatePhase.checking,
-      manual: manual,
-      clearMessage: true,
-      progress: 0,
-    );
-
     try {
+      if (!manual) {
+        final shouldCheck = await _service.shouldAutoCheck();
+        // A manual check may have started while reading the cooldown.
+        if (!ref.mounted ||
+            !shouldCheck ||
+            state.phase != AppUpdatePhase.idle) {
+          return;
+        }
+      }
+
+      state = AppUpdateState(phase: AppUpdatePhase.checking, manual: manual);
       final update = await _service.checkForUpdate(ignoreSkipped: manual);
+      if (!ref.mounted) return;
       if (update == null) {
         state = state.copyWith(
           phase: AppUpdatePhase.upToDate,
@@ -117,10 +117,19 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         clearMessage: true,
       );
     } catch (e) {
-      state = state.copyWith(
+      if (!ref.mounted) return;
+      state = AppUpdateState(
         phase: AppUpdatePhase.error,
         manual: manual,
-        message: e.toString(),
+        message: switch (e) {
+          TimeoutException() => 'Update check timed out. Please try again.',
+          ClientException() =>
+            'Couldn’t reach GitHub. Check your connection and try again.',
+          FormatException() =>
+            'GitHub returned an invalid release. Please try again later.',
+          _ =>
+            'Couldn’t check for updates. ${e.toString().replaceFirst('Exception: ', '')}',
+        },
       );
     }
   }
@@ -146,10 +155,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         },
       );
 
-      state = state.copyWith(
-        phase: AppUpdatePhase.installing,
-        progress: 1,
-      );
+      state = state.copyWith(phase: AppUpdatePhase.installing, progress: 1);
       await _service.installApk(file);
       state = state.copyWith(
         phase: AppUpdatePhase.idle,
@@ -193,22 +199,21 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
-
-  bool get dialogVisible => _dialogVisible;
-
-  void setDialogVisible(bool visible) {
-    _dialogVisible = visible;
-  }
 }
 
 final appUpdateControllerProvider =
     NotifierProvider<AppUpdateController, AppUpdateState>(
-  AppUpdateController.new,
-);
+      AppUpdateController.new,
+    );
 
 class AppUpdateListener extends ConsumerStatefulWidget {
-  const AppUpdateListener({required this.child, super.key});
+  const AppUpdateListener({
+    required this.navigatorKey,
+    required this.child,
+    super.key,
+  });
 
+  final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
 
   @override
@@ -216,56 +221,44 @@ class AppUpdateListener extends ConsumerStatefulWidget {
 }
 
 class _AppUpdateListenerState extends ConsumerState<AppUpdateListener> {
+  bool _dialogVisible = false;
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AppUpdateState>(appUpdateControllerProvider, (previous, next) {
-      final controller = ref.read(appUpdateControllerProvider.notifier);
-
-      final becameAvailable = next.phase == AppUpdatePhase.available &&
-          previous?.phase != AppUpdatePhase.available;
-      final manualFeedback = next.manual &&
-          (next.phase == AppUpdatePhase.upToDate ||
-              next.phase == AppUpdatePhase.error) &&
-          previous?.phase == AppUpdatePhase.checking;
-
-      if (becameAvailable && next.update != null && !controller.dialogVisible) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          unawaited(_showUpdateDialog(context, next.update!));
-        });
-      }
-
-      if (manualFeedback && next.message != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(next.message!)),
-          );
-        });
+      if (next.phase == AppUpdatePhase.available &&
+          previous?.phase != AppUpdatePhase.available &&
+          next.update != null) {
+        unawaited(_showUpdateDialog(next.update!));
       }
     });
 
     return widget.child;
   }
 
-  Future<void> _showUpdateDialog(
-    BuildContext context,
-    AppUpdateInfo update,
-  ) async {
+  Future<void> _showUpdateDialog(AppUpdateInfo update) async {
+    // MaterialApp.builder is above the router. Use its root overlay so the
+    // prompt can open from any page, even when no other frame is pending.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _dialogVisible) return;
+    final state = ref.read(appUpdateControllerProvider);
+    if (state.phase != AppUpdatePhase.available || state.update != update) {
+      return;
+    }
+    final overlay = widget.navigatorKey.currentState?.overlay;
+    if (overlay == null || !overlay.mounted) return;
     final controller = ref.read(appUpdateControllerProvider.notifier);
-    if (controller.dialogVisible) return;
-    controller.setDialogVisible(true);
+    _dialogVisible = true;
 
     try {
       await showDialog<void>(
-        context: context,
+        context: overlay.context,
         barrierDismissible: false,
         builder: (dialogContext) {
           return Consumer(
             builder: (context, ref, _) {
               final state = ref.watch(appUpdateControllerProvider);
-              final downloading =
-                  state.phase == AppUpdatePhase.downloading;
+              final downloading = state.phase == AppUpdatePhase.downloading;
               final installing = state.phase == AppUpdatePhase.installing;
               final busy = downloading || installing;
 
@@ -344,9 +337,7 @@ class _AppUpdateListenerState extends ConsumerState<AppUpdateListener> {
                             }
                           },
                     child: Text(
-                      state.phase == AppUpdatePhase.error
-                          ? 'Retry'
-                          : 'Update',
+                      state.phase == AppUpdatePhase.error ? 'Retry' : 'Update',
                     ),
                   ),
                 ],
@@ -356,7 +347,7 @@ class _AppUpdateListenerState extends ConsumerState<AppUpdateListener> {
         },
       );
     } finally {
-      controller.setDialogVisible(false);
+      _dialogVisible = false;
     }
   }
 }

@@ -20,6 +20,11 @@ class SettingsScreen extends ConsumerWidget {
       orElse: () => false,
     );
     final checking = updateState.phase == AppUpdatePhase.checking;
+    final feedback = updateState.phase == AppUpdatePhase.available
+        ? 'Version ${updateState.update!.version} is available.'
+        : updateState.manual && updateState.update == null
+        ? updateState.message
+        : null;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -69,6 +74,7 @@ class SettingsScreen extends ConsumerWidget {
                   _SettingsItemData(
                     Icons.system_update_alt_rounded,
                     checking ? 'Checking for updates…' : 'Check for updates',
+                    busy: checking,
                     onTap: checking
                         ? null
                         : () {
@@ -79,6 +85,21 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (feedback != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      feedback,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: updateState.phase == AppUpdatePhase.error
+                            ? Theme.of(context).colorScheme.error
+                            : colors.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               FutureBuilder<PackageInfo>(
                 future: PackageInfo.fromPlatform(),
@@ -145,10 +166,7 @@ class _SettingsGroup extends StatelessWidget {
       child: Column(
         children: [
           for (int i = 0; i < items.length; i++)
-            _SettingsRow(
-              item: items[i],
-              showDivider: i != items.length - 1,
-            ),
+            _SettingsRow(item: items[i], showDivider: i != items.length - 1),
         ],
       ),
     );
@@ -202,17 +220,19 @@ class _SettingsRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                Icon(Icons.chevron_right, color: colors.iconMuted, size: 24),
+                if (item.busy)
+                  const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(Icons.chevron_right, color: colors.iconMuted, size: 24),
               ],
             ),
           ),
         ),
         if (showDivider)
-          Divider(
-            color: colors.divider,
-            height: 1,
-            thickness: 1,
-          ),
+          Divider(color: colors.divider, height: 1, thickness: 1),
       ],
     );
   }
@@ -224,10 +244,12 @@ class _SettingsItemData {
     this.title, {
     this.route,
     this.onTap,
+    this.busy = false,
   });
 
   final IconData icon;
   final String title;
   final String? route;
   final VoidCallback? onTap;
+  final bool busy;
 }

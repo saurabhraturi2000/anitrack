@@ -21,7 +21,6 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appearance = ref.watch(appearanceProvider);
     ref.watch(notificationPollerProvider);
-    ref.watch(appUpdateControllerProvider);
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
@@ -45,11 +44,12 @@ class MyApp extends ConsumerWidget {
           data: mediaQuery.copyWith(
             textScaler: TextScaler.linear(appearance.fontScale),
           ),
-          child: AppUpdateListener(child: child ?? const SizedBox.shrink()),
+          child: AppUpdateListener(
+            navigatorKey: _router.routerDelegate.navigatorKey,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );
   }
 }
-
-
