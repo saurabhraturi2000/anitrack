@@ -1,44 +1,78 @@
 import 'package:anitrack/screens/home/provider/activity_state_provider.dart';
+import 'package:anitrack/screens/home/widgets/watchlist.dart';
+import 'package:anitrack/utils/api_service.dart';
 import 'package:anitrack/utils/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class HomeActivitiesView extends ConsumerWidget {
-  const HomeActivitiesView({super.key});
+class ActivitiesScreen extends ConsumerWidget {
+  const ActivitiesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = AppColors.of(context);
-    final activitiesAsync = ref.watch(recentActivitiesProvider);
+    final feed = ref.watch(recentActivitiesProvider);
+    final activities = feed.value ?? const [];
+    Future<void> refresh() async {
+      ApiService.instance.invalidateCacheContaining('RecentActivities');
+      await AsyncValue.guard(
+        () => ref.refresh(recentActivitiesProvider.future),
+      );
+    }
 
-    return activitiesAsync.when(
-      data: (activities) {
-        if (activities.isEmpty) {
-          return Center(
-            child: Text(
-              'No recent activities yet.',
-              style: TextStyle(color: colors.textMuted),
-            ),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-          itemCount: activities.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
-          itemBuilder: (context, index) {
-            return _ActivityCard(activity: activities[index]);
-          },
-        );
-      },
-      error: (error, _) => Center(
-        child: Text(
-          error.toString(),
-          style: TextStyle(color: colors.textMuted),
-          textAlign: TextAlign.center,
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Activities'),
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh activities',
+            onPressed: feed.isLoading ? null : refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: feed.isLoading && !feed.hasValue
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: refresh,
+                    child: CustomScrollView(
+                      key: const PageStorageKey('home-activities'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        if (feed.hasError)
+                          HomeMessage(
+                            icon: Icons.cloud_off_rounded,
+                            title: 'Couldn’t load activities',
+                            action: 'Try again',
+                            onPressed: refresh,
+                          )
+                        else if (activities.isEmpty)
+                          const HomeMessage(
+                            icon: Icons.history_rounded,
+                            title: 'No recent activities yet',
+                          )
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                            sliver: SliverList.separated(
+                              itemCount: activities.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) =>
+                                  _ActivityCard(activity: activities[index]),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
         ),
       ),
-      loading: () => const Center(child: CircularProgressIndicator()),
     );
   }
 }
@@ -198,7 +232,8 @@ class _LeadingAvatar extends StatelessWidget {
             : Image.network(
                 imageUrl!,
                 fit: BoxFit.cover,
-                cacheWidth: (44 * MediaQuery.devicePixelRatioOf(context)).round(),
+                cacheWidth: (44 * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => ColoredBox(
                   color: colors.surfaceAlt,

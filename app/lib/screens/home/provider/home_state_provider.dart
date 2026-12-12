@@ -28,16 +28,35 @@ final currentAnimesProvider = FutureProvider<Map<String, List<Entry>>>((ref) asy
   final currentAnime = CollectionModel.fromJson(data);
   final releasingAnimes = <Entry>[];
   final finishedAnimes = <Entry>[];
+  final now = DateTime.now();
+  DateTime? nextRelease;
 
   for (final list in currentAnime.mediaListCollection?.lists ?? const <ListElement>[]) {
     for (final entry in list.entries ?? const <Entry>[]) {
       final status = entry.media?.status;
       if (status == Status.RELEASING) {
         releasingAnimes.add(entry);
+        final seconds = entry.media?.nextAiringEpisode?.airingAt;
+        if (seconds != null) {
+          final release = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+          if (release.isAfter(now) &&
+              (nextRelease == null || release.isBefore(nextRelease))) {
+            nextRelease = release;
+          }
+        }
       } else if (status == Status.FINISHED) {
         finishedAnimes.add(entry);
       }
     }
+  }
+
+  // Refresh the schedule once at the next release, without polling per card.
+  if (ref.mounted && nextRelease != null) {
+    final timer = Timer(nextRelease.difference(now), () {
+      ApiService.instance.invalidateCacheContaining('MediaListCollection');
+      ref.invalidateSelf();
+    });
+    ref.onDispose(timer.cancel);
   }
 
   return {

@@ -276,14 +276,10 @@ query CurrentMangaPage($userId: Int, $page: Int, $perPage: Int, $status: MediaLi
           english
           romaji
         }
-        nextAiringEpisode {
-          episode
-          airingAt
-        }
         coverImage {
           large
         }
-        episodes
+        chapters
         status
       }
     }

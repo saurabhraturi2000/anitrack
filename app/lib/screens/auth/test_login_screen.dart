@@ -1,4 +1,5 @@
 import 'package:anitrack/utils/anilist_oauth.dart';
+import 'package:anitrack/utils/app_config.dart';
 import 'package:anitrack/utils/auth_provider.dart';
 import 'package:anitrack/utils/routes.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +17,8 @@ class TestLoginScreen extends ConsumerStatefulWidget {
 
 class _TestLoginScreenState extends ConsumerState<TestLoginScreen> {
   final _manualInputController = TextEditingController();
-  late Uri _authUri;
+  Uri? _authUri;
+  String? _configError;
   bool _isSubmitting = false;
 
   @override
@@ -32,18 +34,37 @@ class _TestLoginScreenState extends ConsumerState<TestLoginScreen> {
   }
 
   void _regenerateAuthUrl() {
-    _authUri = AniListOAuth.buildAuthorizationUri();
+    if (!AppConfig.hasAniListClientId) {
+      _authUri = null;
+      _configError =
+          'Missing ANILIST_CLIENT_ID. Run with --dart-define-from-file=secrets.json '
+          '(or use the "app" VS Code/Cursor launch config).';
+      return;
+    }
+
+    try {
+      _authUri = AniListOAuth.buildAuthorizationUri();
+      _configError = null;
+    } on AniListOAuthException catch (e) {
+      _authUri = null;
+      _configError = e.message;
+    }
   }
 
   Future<void> _openInBrowser() async {
+    final authUri = _authUri;
+    if (authUri == null) return;
+
     final launched = await launchUrl(
-      _authUri,
+      authUri,
       mode: LaunchMode.externalApplication,
     );
 
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open browser. Copy URL manually.')),
+        const SnackBar(
+          content: Text('Could not open browser. Copy URL manually.'),
+        ),
       );
     }
   }
@@ -82,6 +103,9 @@ class _TestLoginScreenState extends ConsumerState<TestLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authUri = _authUri;
+    final configError = _configError;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Test Login')),
       body: ListView(
@@ -98,27 +122,35 @@ class _TestLoginScreenState extends ConsumerState<TestLoginScreen> {
             '3) Paste below and submit.',
           ),
           const SizedBox(height: 16),
-          SelectableText(_authUri.toString()),
+          if (configError != null)
+            Text(
+              configError,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          else if (authUri != null)
+            SelectableText(authUri.toString()),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: _openInBrowser,
+                onPressed: authUri == null ? null : _openInBrowser,
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Open in Browser'),
               ),
               OutlinedButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: _authUri.toString()),
-                  );
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Login URL copied')),
-                  );
-                },
+                onPressed: authUri == null
+                    ? null
+                    : () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: authUri.toString()),
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Login URL copied')),
+                        );
+                      },
                 icon: const Icon(Icons.copy),
                 label: const Text('Copy URL'),
               ),

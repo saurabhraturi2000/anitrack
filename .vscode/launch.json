@@ -8,21 +8,30 @@
             "name": "app",
             "cwd": "app",
             "request": "launch",
-            "type": "dart"
+            "type": "dart",
+            "toolArgs": [
+                "--dart-define-from-file=secrets.json"
+            ]
         },
         {
             "name": "app (profile mode)",
             "cwd": "app",
             "request": "launch",
             "type": "dart",
-            "flutterMode": "profile"
+            "flutterMode": "profile",
+            "toolArgs": [
+                "--dart-define-from-file=secrets.json"
+            ]
         },
         {
             "name": "app (release mode)",
             "cwd": "app",
             "request": "launch",
             "type": "dart",
-            "flutterMode": "release"
+            "flutterMode": "release",
+            "toolArgs": [
+                "--dart-define-from-file=secrets.json"
+            ]
         }
     ]
 }

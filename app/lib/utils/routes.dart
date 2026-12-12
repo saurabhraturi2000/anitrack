@@ -9,6 +9,7 @@ import 'package:anitrack/screens/auth/login_screen.dart';
 import 'package:anitrack/screens/discover/discover_screen.dart';
 import 'package:anitrack/screens/discover/search_screen.dart';
 import 'package:anitrack/screens/home/anime_detail_screen.dart';
+import 'package:anitrack/screens/home/home_activities_view.dart';
 import 'package:anitrack/screens/home/manga_detail_screen.dart';
 import 'package:anitrack/screens/home/notifications_screen.dart';
 import 'package:anitrack/screens/home/home_screen.dart';
@@ -30,6 +31,7 @@ class Routes {
   static const String home = '/home';
   static const String animeDetail = '/anime';
   static const String mangaDetail = '/manga';
+  static const String activities = '/activities';
   static const String notifications = '/notifications';
   static const String discover = '/discover';
   static const String search = '/search';
@@ -67,6 +69,10 @@ class Routes {
         builder: (context, state) => const NotFoundView(),
       ),
       GoRoute(path: login, builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: activities,
+        builder: (context, state) => const ActivitiesScreen(),
+      ),
       GoRoute(
         path: notifications,
         builder: (context, state) => const NotificationsScreen(),

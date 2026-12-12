@@ -42,6 +42,7 @@ class Media {
   int? duration;
   StartDate? startDate;
   int? episodes;
+  int? chapters;
   int? averageScore;
   int? popularity;
   NextAiringEpisode? nextAiringEpisode;
@@ -56,6 +57,7 @@ class Media {
     this.duration,
     this.startDate,
     this.episodes,
+    this.chapters,
     this.averageScore,
     this.popularity,
     this.nextAiringEpisode,
@@ -75,6 +77,7 @@ class Media {
             ? null
             : StartDate.fromJson(json["startDate"]),
         episodes: json["episodes"],
+        chapters: json["chapters"],
         averageScore: json["averageScore"],
         popularity: json["popularity"],
         nextAiringEpisode: json["nextAiringEpisode"] == null
@@ -93,6 +96,7 @@ class Media {
         "duration": duration,
         "startDate": startDate?.toJson(),
         "episodes": episodes,
+        "chapters": chapters,
         "averageScore": averageScore,
         "popularity": popularity,
         "nextAiringEpisode": nextAiringEpisode?.toJson(),
