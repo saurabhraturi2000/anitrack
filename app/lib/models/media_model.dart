@@ -43,6 +43,7 @@ class Media {
   StartDate? startDate;
   int? episodes;
   int? averageScore;
+  int? popularity;
   NextAiringEpisode? nextAiringEpisode;
   Status? status;
 
@@ -56,6 +57,7 @@ class Media {
     this.startDate,
     this.episodes,
     this.averageScore,
+    this.popularity,
     this.nextAiringEpisode,
     this.status,
   });
@@ -74,6 +76,7 @@ class Media {
             : StartDate.fromJson(json["startDate"]),
         episodes: json["episodes"],
         averageScore: json["averageScore"],
+        popularity: json["popularity"],
         nextAiringEpisode: json["nextAiringEpisode"] == null
             ? null
             : NextAiringEpisode.fromJson(json["nextAiringEpisode"]),
@@ -91,9 +94,26 @@ class Media {
         "startDate": startDate?.toJson(),
         "episodes": episodes,
         "averageScore": averageScore,
+        "popularity": popularity,
         "nextAiringEpisode": nextAiringEpisode?.toJson(),
         "status": statusValues.reverse[status],
       };
+
+  String get displayTitle => title?.english ?? title?.romaji ?? 'Unknown';
+
+  String get compactPopularity {
+    final value = popularity;
+    if (value == null || value <= 0) return '';
+    if (value >= 1000000) {
+      final m = value / 1000000;
+      return m >= 10 ? '${m.round()}M' : '${m.toStringAsFixed(1)}M';
+    }
+    if (value >= 1000) {
+      final k = value / 1000;
+      return k >= 10 ? '${k.round()}K' : '${k.toStringAsFixed(1)}K';
+    }
+    return '$value';
+  }
 }
 
 class CoverImage {
@@ -177,6 +197,7 @@ class NextAiringEpisode {
       };
 }
 
+// ignore: constant_identifier_names
 enum Status { FINISHED, RELEASING, NOT_YET_RELEASED, HIATUS, CANCELLED }
 
 final statusValues = EnumValues({

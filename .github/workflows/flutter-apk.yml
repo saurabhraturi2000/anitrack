@@ -3,7 +3,7 @@ name: Flutter Release APK
 on:
   push:
     tags:
-      - "v*"
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       tag_name:
@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: flutter-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -29,6 +29,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANILIST_CLIENT_ID ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the missing secrets under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -47,15 +67,21 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Build release APK
-        run: flutter build apk --release --dart-define=ANILIST_CLIENT_ID=${{ secrets.ANILIST_CLIENT_ID }}
-
-      - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$GITHUB_WORKSPACE/app/android/app/upload-keystore.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          printf '%s\n' \
+            "storePassword=$ANDROID_KEYSTORE_PASSWORD" \
+            "keyPassword=$ANDROID_KEY_PASSWORD" \
+            "keyAlias=$ANDROID_KEY_ALIAS" \
+            "storeFile=$KEYSTORE_PATH" \
+            > "$GITHUB_WORKSPACE/app/android/key.properties"
 
       - name: Prepare release metadata
         run: |
@@ -73,6 +99,11 @@ jobs:
             TAG_NAME="${{ inputs.tag_name }}"
           fi
 
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag ($TAG_NAME) must match vX.Y.Z"
+            exit 1
+          fi
+
           if [ "$TAG_NAME" != "v$APP_VERSION" ]; then
             echo "Tag ($TAG_NAME) does not match pubspec version (v$APP_VERSION)"
             exit 1
@@ -80,15 +111,47 @@ jobs:
 
           echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
-          echo "RELEASE_NAME=${TAG_NAME}" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=$TAG_NAME" >> "$GITHUB_ENV"
+          echo "APK_NAME=anitrack-$TAG_NAME.apk" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        env:
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+        run: flutter build apk --release --dart-define=ANILIST_CLIENT_ID=$ANILIST_CLIENT_ID
+
+      - name: Package release assets
+        run: |
+          SRC="$GITHUB_WORKSPACE/app/build/app/outputs/flutter-apk/app-release.apk"
+          OUT_DIR="$GITHUB_WORKSPACE/release-assets"
+          mkdir -p "$OUT_DIR"
+          cp "$SRC" "$OUT_DIR/$APK_NAME"
+          (
+            cd "$OUT_DIR"
+            sha256sum "$APK_NAME" > "$APK_NAME.sha256"
+          )
+          echo "Packaged $APK_NAME"
+          cat "$OUT_DIR/$APK_NAME.sha256"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: |
+            release-assets/${{ env.APK_NAME }}
+            release-assets/${{ env.APK_NAME }}.sha256
+          if-no-files-found: error
 
       - name: Publish GitHub release asset
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           token: ${{ secrets.GH_RELEASE_PAT || github.token }}
           tag_name: ${{ env.TAG_NAME }}
           target_commitish: ${{ github.sha }}
           name: ${{ env.RELEASE_NAME }}
           generate_release_notes: true
-          files: app/build/app/outputs/flutter-apk/app-release.apk
+          make_latest: true
+          fail_on_unmatched_files: true
           overwrite_files: true
+          files: |
+            release-assets/${{ env.APK_NAME }}
+            release-assets/${{ env.APK_NAME }}.sha256

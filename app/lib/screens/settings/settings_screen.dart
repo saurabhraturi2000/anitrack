@@ -1,9 +1,11 @@
+import 'package:anitrack/utils/app_update_provider.dart';
 import 'package:anitrack/utils/auth_provider.dart';
 import 'package:anitrack/utils/app_colors.dart';
 import 'package:anitrack/utils/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -12,10 +14,12 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final authState = ref.watch(authStateProvider);
+    final updateState = ref.watch(appUpdateControllerProvider);
     final isAuthenticated = authState.maybeWhen(
       data: (state) => state == AuthState.authenticated,
       orElse: () => false,
     );
+    final checking = updateState.phase == AppUpdatePhase.checking;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -62,31 +66,35 @@ class SettingsScreen extends ConsumerWidget {
                     'Appearance',
                     route: Routes.appearance,
                   ),
-                  // _SettingsItemData(
-                  //     Icons.campaign_outlined, 'Push Notifications'),
-                  // _SettingsItemData(Icons.info_outline, 'About'),
+                  _SettingsItemData(
+                    Icons.system_update_alt_rounded,
+                    checking ? 'Checking for updates…' : 'Check for updates',
+                    onTap: checking
+                        ? null
+                        : () {
+                            ref
+                                .read(appUpdateControllerProvider.notifier)
+                                .checkForUpdates(manual: true);
+                          },
+                  ),
                 ],
               ),
-              // const SizedBox(height: 14),
-              // Text(
-              //   'Anilist Settings',
-              //   style: TextStyle(
-              //     color: Theme.of(context).colorScheme.onSurface,
-              //     fontSize: 17,
-              //     fontWeight: FontWeight.w700,
-              //   ),
-              // ),
-              // const SizedBox(height: 8),
-              // _SettingsGroup(
-              //   items: [
-              //     _SettingsItemData(Icons.perm_identity_rounded, 'Profile'),
-              //     _SettingsItemData(Icons.tune, 'Content Preferences'),
-              //     _SettingsItemData(
-              //         Icons.format_list_bulleted_rounded, 'List Preferences'),
-              //     _SettingsItemData(
-              //         Icons.notifications_none_rounded, 'Notifications'),
-              //   ],
-              // ),
+              const SizedBox(height: 12),
+              FutureBuilder<PackageInfo>(
+                future: PackageInfo.fromPlatform(),
+                builder: (context, snapshot) {
+                  final info = snapshot.data;
+                  if (info == null) return const SizedBox.shrink();
+                  return Text(
+                    'Version ${info.version} (${info.buildNumber})',
+                    style: TextStyle(
+                      color: colors.iconMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  );
+                },
+              ),
               const Spacer(),
               if (isAuthenticated)
                 SizedBox(
@@ -156,10 +164,20 @@ class _SettingsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final enabled = item.route != null || item.onTap != null;
+
     return Column(
       children: [
         InkWell(
-          onTap: item.route == null ? null : () => context.push(item.route!),
+          onTap: !enabled
+              ? null
+              : () {
+                  if (item.onTap != null) {
+                    item.onTap!();
+                    return;
+                  }
+                  context.push(item.route!);
+                },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
@@ -201,10 +219,15 @@ class _SettingsRow extends StatelessWidget {
 }
 
 class _SettingsItemData {
-  const _SettingsItemData(this.icon, this.title, {this.route});
+  const _SettingsItemData(
+    this.icon,
+    this.title, {
+    this.route,
+    this.onTap,
+  });
 
   final IconData icon;
   final String title;
   final String? route;
+  final VoidCallback? onTap;
 }
-

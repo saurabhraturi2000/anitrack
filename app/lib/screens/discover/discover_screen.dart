@@ -1,75 +1,133 @@
 import 'package:anitrack/screens/discover/discover_anime_view.dart';
 import 'package:anitrack/screens/discover/discover_manga_view.dart';
 import 'package:anitrack/utils/app_colors.dart';
-import 'package:anitrack/utils/routes.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-class DiscoverScreen extends StatelessWidget {
+class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
+
+  @override
+  State<DiscoverScreen> createState() => _DiscoverScreenState();
+}
+
+class _DiscoverScreenState extends State<DiscoverScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          elevation: 0,
-          backgroundColor: colors.background,
-          automaticallyImplyLeading: true,
-          centerTitle: false,
-          title: TabBar(
-            tabAlignment: TabAlignment.start,
-            dividerHeight: 0,
-            labelColor: Colors.white,
-            unselectedLabelColor: colors.textMuted,
-            indicatorColor: colors.accent,
-            indicatorWeight: 3,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: colors.background,
+        automaticallyImplyLeading: false,
+        titleSpacing: 12,
+        title: Row(
+          children: [
+            _PillTab(
+              label: 'Anime',
+              icon: Icons.play_circle_outline_rounded,
+              selected: _tabController.index == 0,
+              onTap: () => _tabController.animateTo(0),
             ),
-            isScrollable: true,
-            tabs: const [
-              Tab(text: 'ANIME'),
-              Tab(text: 'MANGA'),
-            ],
-          ),
-          actions: [
-            Container(
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: IconButton(
-                icon: Icon(Icons.search, color: colors.textMuted),
-                onPressed: () => context.push(Routes.search),
-              ),
+            const SizedBox(width: 8),
+            _PillTab(
+              label: 'Manga',
+              icon: Icons.menu_book_outlined,
+              selected: _tabController.index == 1,
+              onTap: () => _tabController.animateTo(1),
             ),
           ],
         ),
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                colors.background,
-                const Color(0xFF021325),
-              ],
-            ),
-          ),
-          child: const TabBarView(
-            children: [
-              DiscoverAnimeView(),
-              DiscoverMangaView(),
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              colors.background,
+              const Color(0xFF021325),
             ],
           ),
+        ),
+        child: TabBarView(
+          controller: _tabController,
+          children: const [
+            DiscoverAnimeView(),
+            DiscoverMangaView(),
+          ],
         ),
       ),
     );
   }
 }
 
+class _PillTab extends StatelessWidget {
+  const _PillTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? colors.accent : colors.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: selected ? colors.accent : colors.divider,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? colors.actionText : colors.iconMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? colors.actionText : colors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

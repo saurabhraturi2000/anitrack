@@ -1,65 +1,18 @@
 abstract class GqlQuery {
-  static const String getTrendingAnime = r'''query {
-  Page(page: 1, perPage: 10) {
-    media(type: ANIME, sort: TRENDING_DESC) {
-      id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            large
-          }
-          bannerImage
-          format
-          duration
-          startDate {
-            day
-            month
-            year
-          }
-          episodes
+  static const String viewer = r'''
+query ViewerProfile {
+  Viewer {
+    id
+    name
+    avatar {
+      large
     }
+    bannerImage
   }
-}''';
+}
+''';
 
-  static const String getPopularAnime =
-      r'''query($season: MediaSeason, $seasonYear: Int) {
-  Page(page: 1, perPage: 10) {
-    media(type: ANIME, sort: POPULARITY_DESC, season: $season, seasonYear: $seasonYear) {
-      id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            large
-          }
-          bannerImage
-          format
-          duration
-          startDate {
-            day
-            month
-            year
-          }
-          episodes
-          averageScore
-    }
-  }
-}''';
-
-  static const String upcomingAnime =
-      r'''query($season: MediaSeason, $seasonYear: Int) {
-  Page(page: 1, perPage: 10) {
-    media(
-      type: ANIME
-      sort: START_DATE
-      season: $season
-      seasonYear: $seasonYear
-      status: NOT_YET_RELEASED
-      isAdult: false
-    ) {
+  static const String _discoverMediaFields = r'''
       id
       title {
         romaji
@@ -77,54 +30,125 @@ abstract class GqlQuery {
         year
       }
       episodes
+      averageScore
+      popularity
+      status
+      nextAiringEpisode {
+        episode
+        airingAt
+      }
+  ''';
+
+  static const String discoverAnimeSections = r'''
+query DiscoverAnimeSections(
+  $currentSeason: MediaSeason
+  $currentYear: Int
+  $nextSeason: MediaSeason
+  $nextYear: Int
+) {
+  trending: Page(page: 1, perPage: 12) {
+    media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+  popular: Page(page: 1, perPage: 12) {
+    media(type: ANIME, sort: POPULARITY_DESC, season: $currentSeason, seasonYear: $currentYear, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+  upcoming: Page(page: 1, perPage: 12) {
+    media(
+      type: ANIME
+      sort: START_DATE
+      season: $nextSeason
+      seasonYear: $nextYear
+      status: NOT_YET_RELEASED
+      isAdult: false
+    ) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+}''';
+
+  static const String discoverMangaSections = r'''
+query DiscoverMangaSections {
+  trending: Page(page: 1, perPage: 12) {
+    media(type: MANGA, sort: TRENDING_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+  popular: Page(page: 1, perPage: 12) {
+    media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+}''';
+
+  static const String getTrendingAnime = r'''query {
+  Page(page: 1, perPage: 12) {
+    media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+}''';
+
+  static const String getPopularAnime =
+      r'''query($season: MediaSeason, $seasonYear: Int) {
+  Page(page: 1, perPage: 12) {
+    media(type: ANIME, sort: POPULARITY_DESC, season: $season, seasonYear: $seasonYear, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
+    }
+  }
+}''';
+
+  static const String upcomingAnime =
+      r'''query($season: MediaSeason, $seasonYear: Int) {
+  Page(page: 1, perPage: 12) {
+    media(
+      type: ANIME
+      sort: START_DATE
+      season: $season
+      seasonYear: $seasonYear
+      status: NOT_YET_RELEASED
+      isAdult: false
+    ) {
+''' +
+      _discoverMediaFields +
+      r'''
     }
   }
 }''';
 
   static const String trendingManga = r'''query {
-  Page(page: 1, perPage: 10) {
-    media(type: MANGA, sort: TRENDING_DESC) {
-      id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            large
-          }
-          bannerImage
-          format
-          duration
-          startDate {
-            day
-            month
-            year
-          }
-          episodes
+  Page(page: 1, perPage: 12) {
+    media(type: MANGA, sort: TRENDING_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
     }
   }
 }''';
 
   static const String popularManga = r'''query {
-  Page(page: 1, perPage: 10) {
-    media(type: MANGA, sort: POPULARITY_DESC) {
-      id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            large
-          }
-          bannerImage
-          format
-          duration
-          startDate {
-            day
-            month
-            year
-          }
-          episodes  
+  Page(page: 1, perPage: 12) {
+    media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) {
+''' +
+      _discoverMediaFields +
+      r'''
     }
   }
 }''';
@@ -587,6 +611,10 @@ query SearchMedia(
       status
       episodes
       chapters
+      duration
+      startDate {
+        year
+      }
       coverImage {
         large
       }

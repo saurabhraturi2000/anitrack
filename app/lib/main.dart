@@ -1,3 +1,4 @@
+import 'package:anitrack/utils/app_update_provider.dart';
 import 'package:anitrack/utils/routes.dart';
 import 'package:anitrack/utils/appearance_provider.dart';
 import 'package:anitrack/utils/appearance_theme.dart';
@@ -20,6 +21,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appearance = ref.watch(appearanceProvider);
     ref.watch(notificationPollerProvider);
+    ref.watch(appUpdateControllerProvider);
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
@@ -43,7 +45,7 @@ class MyApp extends ConsumerWidget {
           data: mediaQuery.copyWith(
             textScaler: TextScaler.linear(appearance.fontScale),
           ),
-          child: child!,
+          child: AppUpdateListener(child: child ?? const SizedBox.shrink()),
         );
       },
     );
