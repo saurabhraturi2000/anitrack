@@ -19,18 +19,16 @@ class DiscoverMangaView extends ConsumerWidget {
     return discoverManga.when(
       data: (data) {
         final trendingManga =
-            data['trendingManga'] as MediaModel? ?? MediaModel(media: const []);
+            data['trendingManga'] ?? MediaModel(media: const []);
         final popularManga =
-            data['popularManga'] as MediaModel? ?? MediaModel(media: const []);
-        final releasesManga = data['releasesManga'] as MediaModel?;
+            data['popularManga'] ?? MediaModel(media: const []);
+        final releasesManga = data['releasesManga'];
 
         if (releasesManga == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             ref.invalidate(discoverMangaProvider);
           });
-          return Center(
-            child: CircularProgressIndicator(color: colors.accent),
-          );
+          return Center(child: CircularProgressIndicator(color: colors.accent));
         }
 
         return RefreshIndicator(
@@ -84,9 +82,8 @@ class DiscoverMangaView extends ConsumerWidget {
           ),
         ),
       ),
-      loading: () => Center(
-        child: CircularProgressIndicator(color: colors.accent),
-      ),
+      loading: () =>
+          Center(child: CircularProgressIndicator(color: colors.accent)),
     );
   }
 }

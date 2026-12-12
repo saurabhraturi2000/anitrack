@@ -19,21 +19,19 @@ class DiscoverAnimeView extends ConsumerWidget {
     return discoverAnime.when(
       data: (data) {
         final trendingAnime =
-            data['trendingAnime'] as MediaModel? ?? MediaModel(media: const []);
+            data['trendingAnime'] ?? MediaModel(media: const []);
         final popularAnime =
-            data['popularAnime'] as MediaModel? ?? MediaModel(media: const []);
-        final releasesAnime = data['releasesAnime'] as MediaModel?;
+            data['popularAnime'] ?? MediaModel(media: const []);
+        final releasesAnime = data['releasesAnime'];
         final upcomingAnime =
-            data['upcomingAnime'] as MediaModel? ?? MediaModel(media: const []);
+            data['upcomingAnime'] ?? MediaModel(media: const []);
 
         // Hot reload can keep pre-releases provider state; refresh once.
         if (releasesAnime == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             ref.invalidate(discoverAnimeProvider);
           });
-          return Center(
-            child: CircularProgressIndicator(color: colors.accent),
-          );
+          return Center(child: CircularProgressIndicator(color: colors.accent));
         }
 
         return RefreshIndicator(
@@ -90,9 +88,8 @@ class DiscoverAnimeView extends ConsumerWidget {
           ),
         ),
       ),
-      loading: () => Center(
-        child: CircularProgressIndicator(color: colors.accent),
-      ),
+      loading: () =>
+          Center(child: CircularProgressIndicator(color: colors.accent)),
     );
   }
 }
