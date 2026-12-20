@@ -39,7 +39,8 @@ query ViewerProfile {
       }
   ''';
 
-  static const String discoverAnimeSections = r'''
+  static const String discoverAnimeSections =
+      r'''
 query DiscoverAnimeSections(
   $currentSeason: MediaSeason
   $currentYear: Int
@@ -90,7 +91,8 @@ query DiscoverAnimeSections(
   }
 }''';
 
-  static const String discoverMangaSections = r'''
+  static const String discoverMangaSections =
+      r'''
 query DiscoverMangaSections {
   trending: Page(page: 1, perPage: 12) {
     media(type: MANGA, sort: TRENDING_DESC, isAdult: false) {
@@ -115,7 +117,8 @@ query DiscoverMangaSections {
   }
 }''';
 
-  static const String getTrendingAnime = r'''query {
+  static const String getTrendingAnime =
+      r'''query {
   Page(page: 1, perPage: 12) {
     media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
 ''' +
@@ -154,7 +157,8 @@ query DiscoverMangaSections {
   }
 }''';
 
-  static const String trendingManga = r'''query {
+  static const String trendingManga =
+      r'''query {
   Page(page: 1, perPage: 12) {
     media(type: MANGA, sort: TRENDING_DESC, isAdult: false) {
 ''' +
@@ -164,7 +168,8 @@ query DiscoverMangaSections {
   }
 }''';
 
-  static const String popularManga = r'''query {
+  static const String popularManga =
+      r'''query {
   Page(page: 1, perPage: 12) {
     media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) {
 ''' +
@@ -292,11 +297,25 @@ mutation SaveMediaListEntry(
   $mediaId: Int
   $progress: Int
   $status: MediaListStatus
+  $scoreRaw: Int
 ) {
-  SaveMediaListEntry(mediaId: $mediaId, progress: $progress, status: $status) {
+  SaveMediaListEntry(
+    mediaId: $mediaId
+    progress: $progress
+    status: $status
+    scoreRaw: $scoreRaw
+  ) {
     id
     progress
     status
+  }
+}
+''';
+
+  static const String toggleFavourite = r'''
+mutation ToggleFavourite($animeId: Int, $mangaId: Int) {
+  ToggleFavourite(animeId: $animeId, mangaId: $mangaId) {
+    __typename
   }
 }
 ''';
@@ -321,13 +340,20 @@ query MediaDetails($id: Int) {
     volumes
     duration
     averageScore
+    meanScore
     popularity
+    favourites
+    isFavourite
+    siteUrl
+    source
     season
     seasonYear
     description(asHtml: false)
     genres
     coverImage {
+      extraLarge
       large
+      color
     }
     bannerImage
     title {
@@ -354,10 +380,129 @@ query MediaDetails($id: Int) {
         name
       }
     }
+    staff(sort: [RELEVANCE], perPage: 3) {
+      edges {
+        role
+        node {
+          name {
+            full
+          }
+        }
+      }
+    }
+    externalLinks {
+      site
+      url
+      type
+      language
+      color
+    }
+    streamingEpisodes {
+      title
+      thumbnail
+      url
+    }
+    characters(sort: [ROLE, RELEVANCE], perPage: 12) {
+      edges {
+        role
+        node {
+          name {
+            full
+          }
+          image {
+            medium
+          }
+        }
+        voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
+          name {
+            full
+          }
+          image {
+            medium
+          }
+        }
+      }
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          ...DetailCard
+        }
+      }
+    }
+    recommendations(sort: [RATING_DESC], perPage: 12) {
+      nodes {
+        mediaRecommendation {
+          ...DetailCard
+        }
+      }
+    }
     mediaListEntry {
       id
       status
       progress
+      score(format: POINT_100)
+    }
+  }
+}
+
+fragment DetailCard on Media {
+  id
+  type
+  format
+  status
+  episodes
+  chapters
+  seasonYear
+  averageScore
+  startDate {
+    year
+  }
+  title {
+    english
+    romaji
+  }
+  coverImage {
+    large
+  }
+  mediaListEntry {
+    status
+  }
+}
+''';
+
+  static const String userAiringSchedule = r'''
+query UserAiringSchedule($mediaIds: [Int], $start: Int, $end: Int) {
+  Page(page: 1, perPage: 50) {
+    airingSchedules(
+      mediaId_in: $mediaIds
+      airingAt_greater: $start
+      airingAt_lesser: $end
+      sort: [TIME]
+    ) {
+      id
+      airingAt
+      episode
+      mediaId
+      media {
+        id
+        format
+        episodes
+        bannerImage
+        coverImage {
+          large
+        }
+        title {
+          english
+          romaji
+        }
+        mediaListEntry {
+          id
+          status
+          progress
+        }
+      }
     }
   }
 }

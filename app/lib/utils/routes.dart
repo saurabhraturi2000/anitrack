@@ -12,6 +12,7 @@ import 'package:anitrack/screens/home/anime_detail_screen.dart';
 import 'package:anitrack/screens/home/home_activities_view.dart';
 import 'package:anitrack/screens/home/manga_detail_screen.dart';
 import 'package:anitrack/screens/home/notifications_screen.dart';
+import 'package:anitrack/screens/home/schedule_screen.dart';
 import 'package:anitrack/screens/home/home_screen.dart';
 import 'package:anitrack/screens/settings/appearance_screen.dart';
 import 'package:anitrack/screens/settings/settings_screen.dart';
@@ -33,6 +34,7 @@ class Routes {
   static const String mangaDetail = '/manga';
   static const String activities = '/activities';
   static const String notifications = '/notifications';
+  static const String schedule = '/schedule';
   static const String discover = '/discover';
   static const String search = '/search';
   static const String profile = '/profile';
@@ -76,6 +78,12 @@ class Routes {
       GoRoute(
         path: notifications,
         builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: schedule,
+        builder: (context, state) => ScheduleScreen(
+          userOnly: state.uri.queryParameters['scope'] != 'all',
+        ),
       ),
       GoRoute(
         path: '$animeDetail/:id',
@@ -189,8 +197,17 @@ class __SplashViewState extends State<_SplashView> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: Icon(Icons.flutter_dash, size: 92)),
+    return Scaffold(
+      body: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Image.asset(
+            'assets/icons/anitrack.png',
+            width: 108,
+            height: 108,
+          ),
+        ),
+      ),
     );
   }
 }

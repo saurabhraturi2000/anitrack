@@ -65,22 +65,25 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Min Score (0-100)'),
-      '70',
-    );
-    await tester.enterText(find.widgetWithText(TextField, 'Min Episodes'), '5');
+    await tester.tap(find.text('Genre'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Action'));
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider);
+    await tester.drag(slider, const Offset(120, 0));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Apply'));
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
-    expect(requests.last['averageScoreGreater'], 70);
-    expect(requests.last['episodesGreater'], 5);
+    expect(requests.last['genre'], 'Action');
+    expect(requests.last['averageScoreGreater'], isA<int>());
+    expect(requests.last.containsKey('episodesGreater'), isFalse);
     expect(requests.last.containsKey('chaptersGreater'), isFalse);
 
     await tester.tap(find.text('Manga'));
     await tester.pumpAndSettle();
     expect(requests.last['type'], 'MANGA');
-    expect(requests.last['chaptersGreater'], 5);
+    expect(requests.last['genre'], 'Action');
     expect(requests.last.containsKey('episodesGreater'), isFalse);
     expect(
       requests.every((variables) => !variables.containsValue(null)),

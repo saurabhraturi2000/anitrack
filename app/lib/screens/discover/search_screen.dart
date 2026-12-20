@@ -362,198 +362,339 @@ class _SearchFiltersSheet extends StatefulWidget {
 
 class _SearchFiltersSheetState extends State<_SearchFiltersSheet> {
   late final _SearchFilters _draft;
-  late final TextEditingController _yearController;
-  late final TextEditingController _minScoreController;
-  late final TextEditingController _minProgressController;
+
+  static const _formats = [
+    'TV',
+    'TV_SHORT',
+    'MOVIE',
+    'SPECIAL',
+    'OVA',
+    'ONA',
+    'MUSIC',
+    'MANGA',
+    'NOVEL',
+    'ONE_SHOT',
+  ];
+  static const _statuses = [
+    'FINISHED',
+    'RELEASING',
+    'NOT_YET_RELEASED',
+    'CANCELLED',
+    'HIATUS',
+  ];
+  static const _seasons = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
+  static const _countries = ['JP', 'KR', 'CN', 'TW', 'US'];
+  static const _sorts = [
+    'SEARCH_MATCH',
+    'POPULARITY_DESC',
+    'SCORE_DESC',
+    'TRENDING_DESC',
+    'START_DATE_DESC',
+    'ID_DESC',
+  ];
 
   @override
   void initState() {
     super.initState();
     _draft = widget.initial.copy();
-    _yearController = TextEditingController(
-      text: _draft.seasonYear?.toString() ?? '',
-    );
-    _minScoreController = TextEditingController(
-      text: _draft.averageScoreGreater?.toString() ?? '',
-    );
-    _minProgressController = TextEditingController(
-      text: _draft.progressGreater?.toString() ?? '',
-    );
+    _draft.type ??= 'ANIME';
   }
 
-  @override
-  void dispose() {
-    _yearController.dispose();
-    _minScoreController.dispose();
-    _minProgressController.dispose();
-    super.dispose();
+  Future<void> _pickOption({
+    required String title,
+    required String? current,
+    required List<String> options,
+    required ValueChanged<String?> onSelected,
+  }) async {
+    final result = await showModalBottomSheet<String?>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.of(context).surface,
+      builder: (sheetContext) {
+        final colors = AppColors.of(sheetContext);
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.65,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Text(
+                    title,
+                    style: Theme.of(sheetContext).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Any'),
+                  trailing: current == null
+                      ? Icon(Icons.check_rounded, color: colors.accent)
+                      : null,
+                  onTap: () => Navigator.of(sheetContext).pop(''),
+                ),
+                for (final opt in options)
+                  ListTile(
+                    title: Text(_prettyOption(opt)),
+                    trailing: current == opt
+                        ? Icon(Icons.check_rounded, color: colors.accent)
+                        : null,
+                    onTap: () => Navigator.of(sheetContext).pop(opt),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (result == null || !mounted) return;
+    setState(() => onSelected(result.isEmpty ? null : result));
+  }
+
+  static String _prettyOption(String raw) {
+    if (raw.length <= 3) return raw;
+    return raw
+        .split('_')
+        .where((p) => p.isNotEmpty)
+        .map((p) => p[0] + p.substring(1).toLowerCase())
+        .join(' ');
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final minScore = (_draft.averageScoreGreater ?? 0).clamp(0, 100);
+    final currentYear = DateTime.now().year + 1;
+    final years = [for (var y = currentYear; y >= 1980; y--) '$y'];
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          16,
-          8,
-          16,
-          MediaQuery.of(context).viewInsets.bottom + 16,
+          20,
+          4,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 20,
         ),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Filters',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              _filterDropdown(
-                label: 'Type',
-                value: _draft.type,
-                options: const ['ANIME', 'MANGA'],
-                onChanged: (v) => setState(() => _draft.type = v),
-              ),
-              const SizedBox(height: 10),
-              _filterDropdown(
-                label: 'Genre',
-                value: _draft.genre,
-                options: _genres,
-                onChanged: (v) => setState(() => _draft.genre = v),
-              ),
-              const SizedBox(height: 10),
-              _filterDropdown(
-                label: 'Format',
-                value: _draft.format,
-                options: const [
-                  'TV',
-                  'TV_SHORT',
-                  'MOVIE',
-                  'SPECIAL',
-                  'OVA',
-                  'ONA',
-                  'MUSIC',
-                  'MANGA',
-                  'NOVEL',
-                  'ONE_SHOT',
-                ],
-                onChanged: (v) => setState(() => _draft.format = v),
-              ),
-              const SizedBox(height: 10),
-              _filterDropdown(
-                label: 'Status',
-                value: _draft.status,
-                options: const [
-                  'FINISHED',
-                  'RELEASING',
-                  'NOT_YET_RELEASED',
-                  'CANCELLED',
-                  'HIATUS',
-                ],
-                onChanged: (v) => setState(() => _draft.status = v),
-              ),
-              const SizedBox(height: 10),
-              _filterDropdown(
-                label: 'Season',
-                value: _draft.season,
-                options: const ['WINTER', 'SPRING', 'SUMMER', 'FALL'],
-                onChanged: (v) => setState(() => _draft.season = v),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _yearController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Season Year',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _filterDropdown(
-                label: 'Country',
-                value: _draft.countryOfOrigin,
-                options: const ['JP', 'KR', 'CN', 'TW', 'US'],
-                onChanged: (v) => setState(() => _draft.countryOfOrigin = v),
-              ),
-              const SizedBox(height: 10),
-              _filterDropdown(
-                label: 'Sort',
-                value: _draft.sort,
-                options: const [
-                  'SEARCH_MATCH',
-                  'POPULARITY_DESC',
-                  'SCORE_DESC',
-                  'TRENDING_DESC',
-                  'START_DATE_DESC',
-                  'ID_DESC',
-                ],
-                onChanged: (v) => setState(() => _draft.sort = v),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _minScoreController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Min Score (0-100)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _minProgressController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText:
-                      _draft.type == 'MANGA' ? 'Min Chapters' : 'Min Episodes',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SwitchListTile(
-                value: _draft.isAdult ?? false,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Include Adult'),
-                onChanged: (v) => setState(() => _draft.isAdult = v),
-              ),
-              const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() {
-                          _draft.reset();
-                          _draft.type = 'ANIME';
-                          _yearController.clear();
-                          _minScoreController.clear();
-                          _minProgressController.clear();
-                        });
-                      },
-                      child: const Text('Clear'),
+                  Text(
+                    'Filters',
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _draft.reset();
+                        _draft.type = 'ANIME';
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.textMuted,
+                      side: BorderSide(color: colors.divider),
+                      shape: const StadiumBorder(),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Reset'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _typePill(
+                    label: 'Anime',
+                    icon: Icons.tv_rounded,
+                    selected: _draft.type == 'ANIME',
+                    onTap: () => setState(() => _draft.type = 'ANIME'),
+                  ),
+                  const SizedBox(width: 8),
+                  _typePill(
+                    label: 'Manga',
+                    icon: Icons.menu_book_rounded,
+                    selected: _draft.type == 'MANGA',
+                    onTap: () => setState(() => _draft.type = 'MANGA'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _tileRow(
+                _filterTile(
+                  label: 'Genre',
+                  value: _draft.genre,
+                  onTap: () => _pickOption(
+                    title: 'Genre',
+                    current: _draft.genre,
+                    options: _genres,
+                    onSelected: (v) => _draft.genre = v,
+                  ),
+                ),
+                _filterTile(
+                  label: 'Format',
+                  value: _draft.format,
+                  onTap: () => _pickOption(
+                    title: 'Format',
+                    current: _draft.format,
+                    options: _formats,
+                    onSelected: (v) => _draft.format = v,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _tileRow(
+                _filterTile(
+                  label: 'Status',
+                  value: _draft.status,
+                  onTap: () => _pickOption(
+                    title: 'Status',
+                    current: _draft.status,
+                    options: _statuses,
+                    onSelected: (v) => _draft.status = v,
+                  ),
+                ),
+                _filterTile(
+                  label: 'Season',
+                  value: _draft.season,
+                  onTap: () => _pickOption(
+                    title: 'Season',
+                    current: _draft.season,
+                    options: _seasons,
+                    onSelected: (v) => _draft.season = v,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _tileRow(
+                _filterTile(
+                  label: 'Year',
+                  value: _draft.seasonYear?.toString(),
+                  onTap: () => _pickOption(
+                    title: 'Year',
+                    current: _draft.seasonYear?.toString(),
+                    options: years,
+                    onSelected: (v) =>
+                        _draft.seasonYear = v == null ? null : int.tryParse(v),
+                  ),
+                ),
+                _filterTile(
+                  label: 'Country',
+                  value: _draft.countryOfOrigin,
+                  onTap: () => _pickOption(
+                    title: 'Country',
+                    current: _draft.countryOfOrigin,
+                    options: _countries,
+                    onSelected: (v) => _draft.countryOfOrigin = v,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _tileRow(
+                _filterTile(
+                  label: 'Sort',
+                  value: _draft.sort,
+                  onTap: () => _pickOption(
+                    title: 'Sort',
+                    current: _draft.sort,
+                    options: _sorts,
+                    onSelected: (v) => _draft.sort = v,
+                  ),
+                ),
+                const SizedBox.shrink(),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'AniList Rating of $minScore to 100',
+                style: textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 10,
+                  activeTrackColor: colors.accent,
+                  inactiveTrackColor: colors.surfaceAlt,
+                  thumbColor: colors.accent,
+                  overlayColor: colors.accent.withValues(alpha: 0.2),
+                ),
+                child: Slider(
+                  value: minScore.toDouble(),
+                  min: 0,
+                  max: 100,
+                  divisions: 20,
+                  onChanged: (v) {
+                    final rounded = v.round();
+                    setState(() {
+                      _draft.averageScoreGreater = rounded == 0
+                          ? null
+                          : rounded;
+                    });
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final mark in const [
+                      '0%',
+                      '20%',
+                      '40%',
+                      '60%',
+                      '80%',
+                      '100%',
+                    ])
+                      Text(
+                        mark,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Switch(
+                    value: _draft.isAdult ?? false,
+                    activeThumbColor: colors.accent,
+                    onChanged: (v) => setState(() => _draft.isAdult = v),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.accent,
-                        foregroundColor: colors.actionText,
+                    child: Text(
+                      'Include Adult',
+                      style: textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                      onPressed: () {
-                        _draft.seasonYear =
-                            int.tryParse(_yearController.text.trim());
-                        _draft.averageScoreGreater =
-                            int.tryParse(_minScoreController.text.trim());
-                        _draft.progressGreater =
-                            int.tryParse(_minProgressController.text.trim());
-                        _draft.type ??= 'ANIME';
-                        Navigator.of(context).pop(_draft.copy());
-                      },
-                      child: const Text('Apply'),
                     ),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.accent,
+                      foregroundColor: colors.actionText,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () {
+                      _draft.type ??= 'ANIME';
+                      Navigator.of(context).pop(_draft.copy());
+                    },
+                    child: const Text('Apply'),
                   ),
                 ],
               ),
@@ -564,23 +705,89 @@ class _SearchFiltersSheetState extends State<_SearchFiltersSheet> {
     );
   }
 
-  Widget _filterDropdown({
+  Widget _tileRow(Widget left, Widget right) => Row(
+    children: [
+      Expanded(child: left),
+      const SizedBox(width: 10),
+      Expanded(child: right),
+    ],
+  );
+
+  Widget _typePill({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colors = AppColors.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? colors.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? colors.accent : colors.divider,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? colors.actionText : colors.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: selected ? colors.actionText : colors.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filterTile({
     required String label,
     required String? value,
-    required List<String> options,
-    required ValueChanged<String?> onChanged,
+    required VoidCallback onTap,
   }) {
-    return DropdownButtonFormField<String>(
-      initialValue: options.contains(value) ? value : null,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
+    final colors = AppColors.of(context);
+    final hasValue = value != null && value.isNotEmpty;
+    return Material(
+      color: colors.surfaceAlt,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: hasValue
+                ? Border.all(color: colors.accent.withValues(alpha: 0.7))
+                : null,
+          ),
+          child: Text(
+            hasValue ? _prettyOption(value) : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: hasValue ? colors.accent : colors.textMuted,
+              fontWeight: hasValue ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
       ),
-      items: options
-          .map((opt) => DropdownMenuItem<String>(value: opt, child: Text(opt)))
-          .toList(),
-      onChanged: onChanged,
     );
   }
 }

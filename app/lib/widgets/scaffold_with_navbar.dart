@@ -6,10 +6,7 @@ import 'package:anitrack/utils/auth_provider.dart';
 
 class ScaffoldWithNavBar extends ConsumerStatefulWidget {
   final Widget child;
-  const ScaffoldWithNavBar({
-    required this.child,
-    super.key,
-  });
+  const ScaffoldWithNavBar({required this.child, super.key});
   @override
   ConsumerState<ScaffoldWithNavBar> createState() => _ScaffoldWithNavBarState();
 }
@@ -41,11 +38,7 @@ class _ScaffoldWithNavBarState extends ConsumerState<ScaffoldWithNavBar> {
 
     final navItems = <_NavItem>[
       if (isAuthenticated)
-        const _NavItem(
-          icon: Icons.home_rounded,
-          label: 'HOME',
-          route: '/home',
-        ),
+        const _NavItem(icon: Icons.home_rounded, label: 'HOME', route: '/home'),
       const _NavItem(
         icon: Icons.local_fire_department_outlined,
         label: 'DISCOVER',
@@ -101,43 +94,23 @@ class _ScaffoldWithNavBarState extends ConsumerState<ScaffoldWithNavBar> {
                           horizontal: selected ? 4 : 0,
                         ),
                         decoration: BoxDecoration(
-                          color:
-                              selected ? colors.surfaceAlt : Colors.transparent,
+                          color: selected
+                              ? colors.surfaceAlt
+                              : Colors.transparent,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: selected
-                            ? Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        item.icon,
-                                        color: colors.accent,
-                                        size: 20,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        item.label,
-                                        style: TextStyle(
-                                          color: colors.accent,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.2,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : Center(
-                                child: Icon(
-                                  item.icon,
-                                  color: colors.iconMuted,
-                                  size: 26,
-                                ),
-                              ),
+                        child: Tooltip(
+                          message: item.label,
+                          child: Center(
+                            child: Icon(
+                              item.icon,
+                              color: selected
+                                  ? colors.accent
+                                  : colors.iconMuted,
+                              size: 26,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

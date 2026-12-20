@@ -54,18 +54,27 @@ class _WatchlistState extends State<_Watchlist> {
         onChanged: (type) => setState(() => _type = type),
         actions: [
           IconButton(
+            tooltip: 'Schedule',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => context.push(Routes.schedule),
+            color: colors.iconMuted,
+            icon: const Icon(Icons.calendar_month_rounded),
+          ),
+          IconButton(
             tooltip: 'Activities',
+            visualDensity: VisualDensity.compact,
             onPressed: () => context.push(Routes.activities),
             color: colors.iconMuted,
             icon: const Icon(Icons.history_rounded),
           ),
           IconButton(
             tooltip: 'Notifications',
+            visualDensity: VisualDensity.compact,
             onPressed: () => context.push(Routes.notifications),
             color: colors.iconMuted,
             icon: const Icon(Icons.notifications_none_rounded),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
         ],
       ),
       body: SafeArea(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-enum AppStyle { anilist, komori, crimson }
+// Persisted by index: append new styles, never reorder.
+enum AppStyle { anilist, komori, crimson, noir }
 
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -135,6 +136,28 @@ class AppThemeFactory {
                 textMuted: Color(0xFF72495A),
                 iconMuted: Color(0xFF8F6072),
                 divider: Color(0xFFF2CBD7),
+                actionText: Color(0xFFFFFFFF),
+              );
+      case AppStyle.noir:
+        return isDark
+            ? const AppPalette(
+                background: Color(0xFF080809),
+                surface: Color(0xFF111113),
+                surfaceAlt: Color(0xFF1B1B1F),
+                accent: Color(0xFFF0525A),
+                textMuted: Color(0xFFA6A6AD),
+                iconMuted: Color(0xFF8E8E96),
+                divider: Color(0xFF1F1F24),
+                actionText: Color(0xFFFFFFFF),
+              )
+            : const AppPalette(
+                background: Color(0xFFF6F6F7),
+                surface: Color(0xFFFFFFFF),
+                surfaceAlt: Color(0xFFECECEF),
+                accent: Color(0xFFD93A43),
+                textMuted: Color(0xFF5F5F66),
+                iconMuted: Color(0xFF7A7A82),
+                divider: Color(0xFFE2E2E6),
                 actionText: Color(0xFFFFFFFF),
               );
     }

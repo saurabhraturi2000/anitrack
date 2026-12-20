@@ -7,6 +7,7 @@ import 'package:anitrack/utils/app_colors.dart';
 import 'package:anitrack/utils/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class DiscoverAnimeView extends ConsumerWidget {
   const DiscoverAnimeView({super.key});
@@ -54,7 +55,10 @@ class DiscoverAnimeView extends ConsumerWidget {
                 data: popularAnime,
                 detailRouteBasePath: Routes.animeDetail,
               ),
-              const DiscoverSectionHeader(title: 'Releases'),
+              DiscoverSectionHeader(
+                title: 'Releases',
+                onTap: () => context.push('${Routes.schedule}?scope=all'),
+              ),
               DiscoverReleaseSection(
                 data: releasesAnime,
                 detailRouteBasePath: Routes.animeDetail,

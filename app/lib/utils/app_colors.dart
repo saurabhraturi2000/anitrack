@@ -6,7 +6,7 @@ class AppColors {
 
   static AppPalette of(BuildContext context) {
     return Theme.of(context).extension<AppPalette>() ??
-        AppThemeFactory.paletteFor(AppStyle.anilist, Brightness.dark);
+        AppThemeFactory.paletteFor(AppStyle.noir, Brightness.dark);
   }
 }
 

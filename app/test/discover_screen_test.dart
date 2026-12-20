@@ -47,16 +47,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        void checkHeaders(int count) {
+        void checkHeaders(int count, {int expectedIcons = 0}) {
           final headings = find.byType(DiscoverSectionHeader);
           expect(headings, findsNWidgets(count));
           expect(
             find.descendant(of: headings, matching: find.byType(Icon)),
-            findsNothing,
+            findsNWidgets(expectedIcons),
           );
         }
 
-        checkHeaders(4);
+        checkHeaders(4, expectedIcons: 1);
         final anime = tester.widget<ChoiceChip>(
           find.widgetWithText(ChoiceChip, 'Anime'),
         );

@@ -58,6 +58,15 @@ class AppearanceScreen extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   children: [
                     _ThemeCard(
+                      title: 'NOIR',
+                      style: AppStyle.noir,
+                      isSelected: appearance.style == AppStyle.noir,
+                      onTap: () => ref
+                          .read(appearanceProvider.notifier)
+                          .setStyle(AppStyle.noir),
+                    ),
+                    const SizedBox(width: 12),
+                    _ThemeCard(
                       title: 'KOMORI',
                       style: AppStyle.komori,
                       isSelected: appearance.style == AppStyle.komori,

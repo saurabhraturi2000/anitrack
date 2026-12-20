@@ -33,6 +33,7 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
   static const _styleKey = 'appearance.style';
   static const _modeKey = 'appearance.mode';
   static const _fontScaleKey = 'appearance.fontScale';
+  static const defaultStyle = AppStyle.noir;
 
   Timer? _fontScalePersistTimer;
 
@@ -43,7 +44,7 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
     });
     unawaited(_load());
     return const AppearanceState(
-      style: AppStyle.anilist,
+      style: defaultStyle,
       themeMode: ThemeMode.dark,
       fontScale: 1,
     );
@@ -52,7 +53,7 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     if (!ref.mounted) return;
-    final styleIndex = prefs.getInt(_styleKey) ?? 0;
+    final styleIndex = prefs.getInt(_styleKey) ?? defaultStyle.index;
     final modeIndex = prefs.getInt(_modeKey) ?? ThemeMode.dark.index;
     final fontScale = prefs.getDouble(_fontScaleKey) ?? 1;
 
